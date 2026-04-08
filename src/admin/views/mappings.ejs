@@ -1,0 +1,602 @@
+<%- include('partials/head', { title: 'Mapping | Formira' }) %>
+<style>
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .tab-btn { padding: 0.7rem 1rem; font-size: 0.8125rem; font-weight: 600; border: 1px solid transparent; transition: all 0.2s; color: #64748b; background: transparent; cursor: pointer; border-radius: 0.9rem; display: inline-flex; align-items: center; gap: 0.5rem; }
+  .tab-btn:hover { color: #0f172a; background: #f1f5f9; }
+  .tab-btn.active { background: #eef0ff; border-color: #c7d2fe; color: #4b4dd3; }
+  #mappingModal, #autoDetectModal { opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+  #mappingModal.active, #autoDetectModal.active { opacity: 1; pointer-events: auto; }
+  .modal-content { transform: scale(0.98); transition: transform 0.2s ease; }
+  .active .modal-content { transform: scale(1); }
+</style>
+</head>
+<body class="antialiased">
+  <div class="admin-shell">
+    <%- include('partials/sidebar', { active: 'mappings', tenant, tenantScoped: true }) %>
+    <main class="admin-main">
+      <%- include('partials/topbar', { tenant, searchPlaceholder: 'Mapping içinde ara...' }) %>
+      <div class="admin-content">
+        <div class="space-y-6 max-w-6xl">
+          <div id="messages" class="fixed top-24 right-6 z-50 flex flex-col gap-2 w-80 pointer-events-none"></div>
+
+          <div class="page-head">
+            <div>
+              <h1>Mapping</h1>
+              <p>Tenant için Jira ve 4me arasındaki alan dönüşümlerini yönetin.</p>
+            </div>
+            <div class="page-head__actions">
+              <button onclick="openAutoDetectModal()" class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-sm font-semibold hover:bg-indigo-100 transition-colors">
+                <i data-lucide="brain-circuit" class="w-4 h-4"></i> Otomatik Eşleştir
+              </button>
+              <button onclick="openCreateModal()" class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i> Yeni Eşleştirme
+              </button>
+            </div>
+          </div>
+
+          <div class="card p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-l-4 border-l-indigo-500">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900 mb-1">Eşleştirme Motoru</h2>
+              <p class="text-sm text-slate-500">Çift yönlü veri akışını bozmadan alan, durum ve öncelik kurallarını merkezi olarak yönetin.</p>
+            </div>
+            <button onclick="refreshMappings()" class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Yenile
+            </button>
+          </div>
+
+          <div id="mappingsContainer" class="space-y-4">
+            <div class="card p-10 text-center text-slate-400 flex flex-col items-center">
+              <i data-lucide="loader" class="w-5 h-5 animate-spin mb-2 text-indigo-400"></i>
+              <span class="text-sm font-medium">Eşleştirmeler yükleniyor...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="mappingModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none;">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeModal()"></div>
+    <div class="modal-content relative z-10 bg-white border border-slate-200 rounded-[28px] shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between p-6 border-b border-slate-100 shrink-0">
+        <h2 id="modalTitle" class="text-base font-semibold text-slate-900 flex items-center gap-2">
+          <i data-lucide="network" class="w-4 h-4 text-indigo-600"></i> Eşleştirme Yapılandır
+        </h2>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto flex-1">
+        <form id="mappingForm" class="space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="bg-blue-50 border border-blue-200 p-4 rounded-2xl">
+              <label class="block text-xs font-semibold text-blue-700 mb-1.5">Jira Issue Tipi <span class="text-rose-500">*</span></label>
+              <input type="text" name="jira_issue_type" class="input-field" placeholder="Örn. Task" required>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl">
+              <label class="block text-xs font-semibold text-emerald-700 mb-1.5">4me Hedef Kayıt <span class="text-rose-500">*</span></label>
+              <input type="text" name="xument_type" class="input-field" placeholder="Örn. request" required>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 p-4 rounded-2xl">
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sync Yönü</label>
+              <select name="sync_direction" class="input-field text-sm" required>
+                <option value="bidirectional">İki Yönlü</option>
+                <option value="jira_to_xument">Yalnızca Jira → 4me</option>
+                <option value="xument_to_jira">Yalnızca 4me → Jira</option>
+              </select>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center">
+              <label class="flex items-center gap-3 cursor-pointer text-sm font-medium text-slate-700 w-full hover:text-slate-900 transition-colors">
+                <input type="checkbox" name="auto_sync_enabled" value="1" checked class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/30">
+                Otomatik senkronizasyonu etkinleştir
+              </label>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-4 mb-4">
+              <button type="button" class="tab-btn active" onclick="switchTab(this, 'fields')">Alanlar</button>
+              <button type="button" class="tab-btn" onclick="switchTab(this, 'priority')">Öncelik</button>
+              <button type="button" class="tab-btn" onclick="switchTab(this, 'status')">Durum</button>
+              <button type="button" class="tab-btn" onclick="switchTab(this, 'json')">JSON</button>
+            </div>
+            <div id="fields-tab" class="tab-content active bg-slate-50 border border-slate-200 p-4 rounded-2xl min-h-[250px]">
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="braces" class="w-4 h-4 text-indigo-600"></i>
+                  <h3 class="text-xs font-semibold text-slate-900">Alan Eşleştirmesi</h3>
+                </div>
+                <button type="button" class="text-xs font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg hover:bg-indigo-100 transition-colors" onclick="addFieldMapping()">+ Satır Ekle</button>
+              </div>
+              <div id="fieldMappingsContainer" class="space-y-1"></div>
+            </div>
+            <div id="priority-tab" class="tab-content bg-slate-50 border border-slate-200 p-4 rounded-2xl min-h-[250px]">
+              <h3 class="text-xs font-semibold text-slate-900 mb-3">Öncelik Eşleştirmesi</h3>
+              <textarea name="priority_mapping_json" class="input-field h-40 font-mono text-xs" placeholder='{"Highest": "critical", "High": "high", "Medium": "medium", "Low": "low"}'></textarea>
+            </div>
+            <div id="status-tab" class="tab-content bg-slate-50 border border-slate-200 p-4 rounded-2xl min-h-[250px]">
+              <h3 class="text-xs font-semibold text-slate-900 mb-3">Durum Eşleştirmesi</h3>
+              <textarea name="status_mapping_json" class="input-field h-40 font-mono text-xs" placeholder='{"To Do": "reported", "In Progress": "assigned", "Done": "resolved"}'></textarea>
+            </div>
+            <div id="json-tab" class="tab-content bg-slate-50 border border-slate-200 p-4 rounded-2xl min-h-[250px]">
+              <h3 class="text-xs font-semibold text-slate-900 mb-3">JSON Şeması</h3>
+              <textarea name="field_mappings_json" class="input-field h-40 font-mono text-xs" placeholder='{"customfield_10000": "custom_fields[0].value"}'></textarea>
+              <div class="flex items-center gap-2 mt-3 text-xs text-amber-600">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                <span>Doğrudan JSON düzenleme görsel editörü atlar.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4 flex items-center justify-between border-t border-slate-100">
+            <button type="button" id="deleteBtn" class="px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 text-xs font-semibold transition-colors" style="display:none;">Sil</button>
+            <div class="flex gap-3 ml-auto">
+              <button type="button" onclick="closeModal()" class="px-5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition-colors">İptal</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors shadow-sm">Kaydet</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="autoDetectModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none;">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeAutoDetectModal()"></div>
+    <div class="modal-content relative z-10 bg-white border border-slate-200 rounded-[28px] shadow-xl w-full max-w-2xl p-6">
+      <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
+        <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+          <i data-lucide="brain-circuit" class="w-5 h-5 text-indigo-600"></i> Otomatik Eşleştir
+        </h2>
+        <button onclick="closeAutoDetectModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="autoDetectStep1" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-blue-50 border border-blue-200 p-4 rounded-2xl">
+            <label class="block text-xs font-semibold text-blue-700 mb-1.5">Kaynak: Jira Tipi</label>
+            <input type="text" id="autoDetectJiraType" class="input-field" placeholder="Örn. Task" required>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl">
+            <label class="block text-xs font-semibold text-emerald-700 mb-1.5">Hedef: 4me Tipi</label>
+            <input type="text" id="autoDetectXumentType" class="input-field" placeholder="Örn. request" required>
+          </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 p-4 rounded-2xl">
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sync Yönü</label>
+          <select id="autoDetectSyncDir" class="input-field text-sm">
+            <option value="bidirectional">İki Yönlü</option>
+            <option value="jira_to_xument">Jira → 4me</option>
+            <option value="xument_to_jira">4me → Jira</option>
+          </select>
+        </div>
+        <div class="flex gap-3 pt-2">
+          <button type="button" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition-colors" onclick="closeAutoDetectModal()">İptal</button>
+          <button type="button" class="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors shadow-sm" onclick="generateAutoDetectSuggestions()">Taramayı Başlat</button>
+        </div>
+      </div>
+      <div id="autoDetectStep2" style="display:none;" class="space-y-4">
+        <div class="bg-indigo-50 border border-indigo-200 p-4 rounded-2xl flex items-center justify-between">
+          <div>
+            <div class="text-indigo-700 text-xs font-semibold">Güven Skoru</div>
+            <div id="confidenceMessage" class="text-xs text-indigo-600 mt-1">Analiz tamamlandı.</div>
+          </div>
+          <div class="text-3xl font-bold text-indigo-600 tracking-tight"><span id="suggestionConfidence">0</span>%</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl overflow-y-auto max-h-60 p-2 space-y-1" id="suggestionsContainer"></div>
+        <div class="flex gap-3 pt-2">
+          <button type="button" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition-colors" onclick="backToAutoDetectStep1()">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <button type="button" class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-sm" onclick="applyAutoDetectSuggestions()">Uygula</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+    const tenantId = '<%= tenant.id %>';
+    let currentMappingId = null;
+    let currentAutoDetectSuggestion = null;
+
+    function showAlert(msg, type = 'success') {
+      const container = document.getElementById('messages');
+      const div = document.createElement('div');
+      const isSuccess = type === 'success';
+      const style = isSuccess ? 'bg-emerald-50 border border-emerald-200 text-emerald-700' : 'bg-rose-50 border border-rose-200 text-rose-700';
+      const icon = isSuccess ? 'check-circle-2' : 'alert-circle';
+      div.className = `flex items-center gap-3 px-4 py-3 rounded-2xl ${style} text-sm font-medium shadow-sm pointer-events-auto`;
+      div.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i> ${msg}`;
+      container.appendChild(div);
+      lucide.createIcons();
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transition = 'opacity 0.3s';
+        setTimeout(() => div.remove(), 300);
+      }, 4000);
+    }
+
+    function switchTab(button, tab) {
+      document.querySelectorAll('.tab-content').forEach((element) => element.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach((element) => element.classList.remove('active'));
+      document.getElementById(`${tab}-tab`).classList.add('active');
+      button.classList.add('active');
+    }
+
+    function addFieldMapping() {
+      const container = document.getElementById('fieldMappingsContainer');
+      const id = 'f_' + Math.random().toString(36).slice(2, 8);
+      container.insertAdjacentHTML('beforeend', `
+        <div class="group flex items-center gap-3 p-3 border border-slate-200 bg-white hover:bg-slate-50 transition-colors rounded-2xl" id="${id}">
+          <div class="flex items-center gap-2 w-[45%]">
+            <span class="px-2 py-0.5 bg-blue-50 text-blue-700 text-[9px] font-bold border border-blue-200 rounded shrink-0">JIRA</span>
+            <input type="text" class="input-field jira-field w-full text-xs !bg-transparent !border-none !p-1 focus:!ring-0" placeholder="customfield_xx">
+          </div>
+          <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+          <div class="flex items-center gap-2 w-[45%]">
+            <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[9px] font-bold border border-emerald-200 rounded shrink-0">4ME</span>
+            <input type="text" class="input-field xument-field w-full text-xs !bg-transparent !border-none !p-1 focus:!ring-0" placeholder="target_field">
+          </div>
+          <button type="button" class="text-slate-400 hover:text-rose-600 p-1 shrink-0 transition-colors" onclick="document.getElementById('${id}').remove()">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `);
+      lucide.createIcons();
+    }
+
+    function getFieldMappings() {
+      const mappings = {};
+      document.querySelectorAll('#fieldMappingsContainer > div').forEach((item) => {
+        const jiraField = item.querySelector('.jira-field').value.trim();
+        const xumentField = item.querySelector('.xument-field').value.trim();
+        if (jiraField && xumentField) mappings[jiraField] = xumentField;
+      });
+      return mappings;
+    }
+
+    function populateFieldMappings(map) {
+      const container = document.getElementById('fieldMappingsContainer');
+      container.innerHTML = '';
+      Object.entries(map || {}).forEach(([jiraField, xumentField]) => {
+        const id = 'f_' + Math.random().toString(36).slice(2, 8);
+        container.insertAdjacentHTML('beforeend', `
+          <div class="group flex items-center gap-3 p-3 border border-slate-200 bg-white hover:bg-slate-50 transition-colors rounded-2xl" id="${id}">
+            <div class="flex items-center gap-2 w-[45%]">
+              <span class="px-2 py-0.5 bg-blue-50 text-blue-700 text-[9px] font-bold border border-blue-200 rounded shrink-0">JIRA</span>
+              <input type="text" class="input-field jira-field w-full text-xs !bg-transparent !border-none !p-1 focus:!ring-0">
+            </div>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+            <div class="flex items-center gap-2 w-[45%]">
+              <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[9px] font-bold border border-emerald-200 rounded shrink-0">4ME</span>
+              <input type="text" class="input-field xument-field w-full text-xs !bg-transparent !border-none !p-1 focus:!ring-0">
+            </div>
+            <button type="button" class="text-slate-400 hover:text-rose-600 p-1 shrink-0 transition-colors" onclick="document.getElementById('${id}').remove()">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `);
+        document.getElementById(id).querySelector('.jira-field').value = jiraField;
+        document.getElementById(id).querySelector('.xument-field').value = xumentField;
+      });
+      lucide.createIcons();
+    }
+
+    function openCreateModal() {
+      currentMappingId = null;
+      document.getElementById('modalTitle').innerHTML = '<i data-lucide="plus-circle" class="w-4 h-4 text-indigo-600"></i> Yeni Eşleştirme';
+      document.getElementById('deleteBtn').style.display = 'none';
+      document.getElementById('mappingForm').reset();
+      document.getElementById('fieldMappingsContainer').innerHTML = '';
+      document.getElementById('mappingModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('mappingModal').classList.add('active'), 10);
+      lucide.createIcons();
+    }
+
+    async function openEditModal(id) {
+      try {
+        const response = await fetch(`/api/tenants/${tenantId}/mappings/${id}`);
+        if (!response.ok) throw new Error('Veri alınamadı');
+        const data = await response.json();
+        const mapping = data.mapping;
+
+        currentMappingId = id;
+        document.getElementById('modalTitle').innerHTML = '<i data-lucide="edit-3" class="w-4 h-4 text-indigo-600"></i> Eşleştirmeyi Düzenle';
+        document.getElementById('deleteBtn').style.display = 'block';
+
+        document.querySelector('input[name="jira_issue_type"]').value = mapping.jira_issue_type || '';
+        document.querySelector('input[name="xument_type"]').value = mapping.xument_type || '';
+        document.querySelector('select[name="sync_direction"]').value = mapping.sync_direction || 'bidirectional';
+        document.querySelector('input[name="auto_sync_enabled"]').checked = !!mapping.auto_sync_enabled;
+
+        populateFieldMappings(mapping.field_mappings || {});
+
+        const toJSON = (obj) => typeof obj === 'string' ? obj : JSON.stringify(obj || {}, null, 2);
+        document.querySelector('textarea[name="priority_mapping_json"]').value = toJSON(mapping.priority_mapping);
+        document.querySelector('textarea[name="status_mapping_json"]').value = toJSON(mapping.status_mapping);
+        document.querySelector('textarea[name="field_mappings_json"]').value = toJSON(mapping.field_mappings);
+
+        document.getElementById('mappingModal').style.display = 'flex';
+        setTimeout(() => document.getElementById('mappingModal').classList.add('active'), 10);
+        lucide.createIcons();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('mappingModal');
+      modal.classList.remove('active');
+      setTimeout(() => { modal.style.display = 'none'; }, 200);
+    }
+
+    function closeAutoDetectModal() {
+      const modal = document.getElementById('autoDetectModal');
+      modal.classList.remove('active');
+      setTimeout(() => { modal.style.display = 'none'; }, 200);
+    }
+
+    function backToAutoDetectStep1() {
+      document.getElementById('autoDetectStep1').style.display = 'block';
+      document.getElementById('autoDetectStep2').style.display = 'none';
+    }
+
+    function tryParseJSON(value) {
+      try {
+        return value.trim() ? JSON.parse(value) : {};
+      } catch (error) {
+        return {};
+      }
+    }
+
+    document.getElementById('mappingForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        const form = event.target;
+        const payload = {
+          jira_issue_type: form.jira_issue_type.value,
+          xument_type: form.xument_type.value,
+          sync_direction: form.sync_direction.value,
+          auto_sync_enabled: form.auto_sync_enabled.checked,
+          field_mappings: getFieldMappings(),
+          priority_mapping: tryParseJSON(form.priority_mapping_json.value),
+          status_mapping: tryParseJSON(form.status_mapping_json.value)
+        };
+
+        const rawJson = form.field_mappings_json.value.trim();
+        if (rawJson) {
+          const parsedRaw = tryParseJSON(rawJson);
+          if (Object.keys(parsedRaw).length > 0) payload.field_mappings = parsedRaw;
+        }
+
+        const url = currentMappingId ? `/api/tenants/${tenantId}/mappings/${currentMappingId}` : `/api/tenants/${tenantId}/mappings`;
+        const response = await fetch(url, {
+          method: currentMappingId ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'Kaydedilemedi');
+        }
+
+        showAlert(`Eşleştirme ${currentMappingId ? 'güncellendi' : 'oluşturuldu'}.`);
+        closeModal();
+        refreshMappings();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    });
+
+    document.getElementById('deleteBtn').addEventListener('click', async () => {
+      if (!confirm('Bu eşleştirme silinecek. Emin misiniz?')) return;
+      try {
+        const response = await fetch(`/api/tenants/${tenantId}/mappings/${currentMappingId}`, { method: 'DELETE' });
+        if (!response.ok) throw new Error('Silinemedi');
+        showAlert('Eşleştirme silindi.');
+        closeModal();
+        refreshMappings();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    });
+
+    async function refreshMappings() {
+      try {
+        const response = await fetch(`/api/tenants/${tenantId}/mappings?limit=100&offset=0`);
+        const data = await response.json();
+        const mappings = data.mappings || [];
+        const container = document.getElementById('mappingsContainer');
+
+        if (mappings.length === 0) {
+          container.innerHTML = `
+            <div class="card p-12 flex flex-col items-center justify-center text-slate-400">
+              <div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+                <i data-lucide="network" class="w-6 h-6 opacity-60"></i>
+              </div>
+              <div class="text-base font-semibold text-slate-700">Henüz eşleştirme yok</div>
+              <div class="text-sm text-slate-500 mt-1">İlk alan eşleştirmenizi oluşturmak için yukarıdaki aksiyonları kullanın.</div>
+            </div>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        container.innerHTML = mappings.map((item) => {
+          const syncText = {
+            jira_to_xument: 'Jira → 4me',
+            xument_to_jira: '4me → Jira',
+            bidirectional: 'İki Yönlü'
+          }[item.sync_direction] || 'Bilinmiyor';
+          const points = Object.keys(item.field_mappings || {}).length;
+          const statusBadge = item.auto_sync_enabled
+            ? '<span class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Aktif</span>'
+            : '<span class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Pasif</span>';
+          const stripColor = item.auto_sync_enabled ? 'bg-emerald-500' : 'bg-slate-300';
+
+          return `
+            <div class="card overflow-hidden hover:shadow-md transition-shadow">
+              <div class="flex items-stretch">
+                <div class="w-1.5 ${stripColor}"></div>
+                <div class="flex-1 p-6">
+                  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-5">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="px-2 py-1 bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200 rounded-lg shrink-0">Jira</span>
+                      <span class="font-semibold text-base text-slate-900 truncate">${item.jira_issue_type}</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-sm text-slate-500">
+                      <span class="px-3 py-1 bg-slate-100 border border-slate-200 rounded-full font-medium">${syncText}</span>
+                    </div>
+                    <div class="flex items-center gap-3 min-w-0 justify-start lg:justify-end">
+                      <span class="font-semibold text-base text-slate-900 truncate">${item.xument_type}</span>
+                      <span class="px-2 py-1 bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200 rounded-lg shrink-0">4me</span>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-t border-slate-100 pt-4">
+                    <div class="flex flex-wrap gap-3 text-xs">
+                      <div class="flex items-center gap-1.5 text-slate-500">
+                        <i data-lucide="braces" class="w-3.5 h-3.5"></i> ${points} alan
+                      </div>
+                      ${statusBadge}
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <button onclick="openEditModal('${item.id}')" class="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium transition-colors">Düzenle</button>
+                      <button onclick="deleteMapping('${item.id}')" class="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 text-xs font-medium transition-colors">Sil</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        lucide.createIcons();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    }
+
+    function deleteMapping(id) {
+      if (!confirm('Bu eşleştirme silinecek. Emin misiniz?')) return;
+      fetch(`/api/tenants/${tenantId}/mappings/${id}`, { method: 'DELETE' })
+        .then((response) => {
+          if (response.ok) {
+            showAlert('Eşleştirme silindi.');
+            refreshMappings();
+          } else {
+            throw new Error('Silinemedi');
+          }
+        })
+        .catch((error) => showAlert(error.message, 'error'));
+    }
+
+    function openAutoDetectModal() {
+      currentAutoDetectSuggestion = null;
+      document.getElementById('autoDetectStep1').style.display = 'block';
+      document.getElementById('autoDetectStep2').style.display = 'none';
+      document.getElementById('autoDetectJiraType').value = '';
+      document.getElementById('autoDetectXumentType').value = '';
+      document.getElementById('autoDetectModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('autoDetectModal').classList.add('active'), 10);
+      lucide.createIcons();
+    }
+
+    async function generateAutoDetectSuggestions() {
+      const jiraType = document.getElementById('autoDetectJiraType').value.trim();
+      const xumentType = document.getElementById('autoDetectXumentType').value.trim();
+      const syncDirection = document.getElementById('autoDetectSyncDir').value;
+
+      if (!jiraType || !xumentType) {
+        showAlert('Lütfen tüm alanları doldurun.', 'error');
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/tenants/${tenantId}/mappings/auto-detect/suggest`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jira_issue_type: jiraType,
+            xument_type: xumentType,
+            sync_direction: syncDirection
+          })
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'Analiz başarısız');
+        }
+
+        const data = await response.json();
+        currentAutoDetectSuggestion = data.suggestion;
+
+        document.getElementById('suggestionConfidence').textContent = data.suggestion.confidence.overall || 0;
+        document.getElementById('confidenceMessage').textContent =
+          (data.suggestion.confidence.overall >= 75)
+            ? 'Yüksek güven skorlu eşleşmeler bulundu.'
+            : 'Uyarı: Manuel gözden geçirme önerilir.';
+
+        const container = document.getElementById('suggestionsContainer');
+        if (!data.suggestion.suggestions || data.suggestion.suggestions.length === 0) {
+          container.innerHTML = '<div class="p-4 text-center text-slate-400 text-xs font-medium">Eşleşme bulunamadı.</div>';
+        } else {
+          container.innerHTML = data.suggestion.suggestions.map((suggestion) => `
+            <div class="group flex items-center gap-3 p-3 border border-slate-200 bg-white hover:bg-slate-50 transition-colors rounded-2xl">
+              <div class="flex items-center gap-2 w-[45%]">
+                <span class="px-2 py-0.5 bg-blue-50 text-blue-700 text-[9px] font-bold border border-blue-200 rounded shrink-0">JIRA</span>
+                <span class="text-xs font-semibold text-slate-900">${suggestion.jiraField}</span>
+              </div>
+              <i data-lucide="arrow-right" class="w-3 h-3 text-slate-400 shrink-0"></i>
+              <div class="flex items-center justify-between w-[45%] gap-2">
+                <div class="flex items-center gap-2 overflow-hidden">
+                  <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[9px] font-bold border border-emerald-200 rounded shrink-0">4ME</span>
+                  <span class="text-xs font-semibold text-slate-900 truncate">${suggestion.xumentField}</span>
+                </div>
+                <span class="text-xs font-semibold ${suggestion.confidence >= 75 ? 'text-emerald-600' : 'text-amber-600'}">${suggestion.confidence}%</span>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        document.getElementById('autoDetectStep1').style.display = 'none';
+        document.getElementById('autoDetectStep2').style.display = 'block';
+        lucide.createIcons();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    }
+
+    async function applyAutoDetectSuggestions() {
+      if (!currentAutoDetectSuggestion) return;
+
+      try {
+        const response = await fetch(`/api/tenants/${tenantId}/mappings/auto-detect/apply`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ suggestion: currentAutoDetectSuggestion })
+        });
+        if (!response.ok) throw new Error('Uygulanamadı');
+
+        showAlert('Otomatik eşleştirme uygulandı.', 'success');
+        closeAutoDetectModal();
+        refreshMappings();
+      } catch (error) {
+        showAlert(error.message, 'error');
+      }
+    }
+
+    document.getElementById('mappingModal').addEventListener('click', (event) => {
+      if (event.target === document.getElementById('mappingModal')) closeModal();
+    });
+
+    document.getElementById('autoDetectModal').addEventListener('click', (event) => {
+      if (event.target === document.getElementById('autoDetectModal')) closeAutoDetectModal();
+    });
+
+    window.addEventListener('load', refreshMappings);
+  </script>
+</body>
+</html>

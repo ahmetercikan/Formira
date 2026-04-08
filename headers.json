@@ -1,0 +1,26 @@
+{
+  "server": "4me",
+  "date": "Tue, 10 Mar 2026 08:29:06 GMT",
+  "content-type": "text/html; charset=utf-8",
+  "content-length": "8746",
+  "connection": "keep-alive",
+  "keep-alive": "timeout=25",
+  "vary": "Accept-Encoding",
+  "cache-control": "no-store",
+  "permissions-policy": "accelerometer=(),autoplay=(),camera=(self),display-capture=(),encrypted-media=(),fullscreen=(self \"https://*.youtube-nocookie.com\" \"https://media.videotool.dk\" \"https://*.vimeo.com\"),gamepad=(),geolocation=(self),gyroscope=(),hid=(),idle-detection=(self),local-fonts=(),magnetometer=(),microphone=(self),midi=(),payment=(),picture-in-picture=(),publickey-credentials-get=(self),screen-wake-lock=(),serial=(),usb=(),xr-spatial-tracking=()",
+  "content-security-policy-report-only": "base-uri 'self'; block-all-mixed-content; frame-ancestors 'none'; worker-src 'none'; manifest-src 'none'; object-src 'none'; script-src 'unsafe-eval' 'strict-dynamic' 'unsafe-inline' http: https: 'nonce-3bf4smettbno'; report-uri /browser/errors",
+  "content-security-policy": "base-uri 'self'; block-all-mixed-content; frame-ancestors 'none'; worker-src 'none'; manifest-src 'none'; object-src 'none'; script-src 'unsafe-eval' 'strict-dynamic' 'unsafe-inline' http: https: 'nonce-3bf4smettbno'",
+  "expect-ct": "max-age=86400, report-uri=\"https://api-test.4metest.dgpays.com/browser/errors\"",
+  "referrer-policy": "same-origin",
+  "x-ua-compatible": "IE=Edge",
+  "etag": "W/\"9e92f265eaf0d7effb5d39695cb933e6\"",
+  "set-cookie": [
+    "_4me_uu=3Z5FukWe6rM-; path=/; secure; HttpOnly",
+    "_4me_session=VkNWQ29ZdXlCK2VCNkdqM2NHbXFpSVd4dUlCbVZQd3luak9GMHR4L3BrcXcxOU1PZHg3NnoyRDRibjNLY1FnaDFVV1VEQVdjREs3TTBMZTkzTU5FWDBPUyszYTNVeDFsaVQxNzVWWkdzZ3laaFM5dXBSd1h6cVF2VjhoRnNCc3Z0SXpxM093ZmdjTTJwTmRETGdyd0lrZlE2VjRYK2JLY0ZpL2I3RVQyMFFWdmhmSGYxblRpRFFpT1IyNVZjNXp3bzJubDV3b0UwT3ZyNzA0djZzUU9VTFJEQW94SVR6aHNpNG56bCtYMmVmcUxvaHZLaDRobTlObVV3dEJSeTdaSk9BbUt1Z3RvRDV1Uk43MUczVmluU1NJMDltWnB1RFA2dlVSSWpIWXlhTm89LS1RYWsvRkk5QW9yM2FnaFFBZkV0MGpBPT0%3D--46e15246242f65cd6c1d9b84ed0e34a7567c4efa; path=/; secure; HttpOnly"
+  ],
+  "x-request-id": "Roota48d4270-4e48-4b76-8190-438a1ad40218",
+  "x-runtime": "20.000000",
+  "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+  "x-xss-protection": "1; mode=block",
+  "x-content-type-options": "nosniff"
+}

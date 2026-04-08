@@ -1,0 +1,47 @@
+{
+  "webhookEvent": "jira:issue_created",
+  "issue": {
+    "key": "SUP-123",
+    "id": "10001",
+    "fields": {
+      "summary": "Test Issue from Jira",
+      "description": "This is a test issue description",
+      "issuetype": {
+        "name": "Bug"
+      },
+      "priority": {
+        "name": "High"
+      },
+      "status": {
+        "name": "Open"
+      },
+      "project": {
+        "key": "SUP",
+        "name": "Support"
+      },
+      "reporter": {
+        "emailAddress": "reporter@company.com",
+        "name": "John Reporter"
+      },
+      "assignee": {
+        "emailAddress": "assignee@company.com",
+        "name": "Jane Assignee"
+      },
+      "created": "2026-03-02T10:00:00.000Z",
+      "updated": "2026-03-02T10:00:00.000Z",
+      "duedate": "2026-03-09",
+      "labels": [
+        "urgent",
+        "customer"
+      ],
+      "components": [
+        {
+          "name": "Backend"
+        }
+      ]
+    }
+  },
+  "changelog": {
+    "items": []
+  }
+}

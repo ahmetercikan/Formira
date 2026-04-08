@@ -1,0 +1,102 @@
+{
+  "key": "com.integration.jira-xurrent-sync",
+  "name": "Jira-Xurrent İntegrasyonu",
+  "description": "Jira sorunlarını Xurrent'e otomatik olarak senkronize eder",
+  "vendor": {
+    "name": "Integration Solutions",
+    "url": "https://integration.example.com"
+  },
+  "baseUrl": "${baseUrl}",
+  "version": "1.0.0",
+  "authentication": {
+    "type": "jwt"
+  },
+  "lifecycle": {
+    "installed": "/api/addon/installed",
+    "uninstalled": "/api/addon/uninstalled",
+    "enabled": "/api/addon/enabled",
+    "disabled": "/api/addon/disabled"
+  },
+  "permissions": [
+    "read",
+    "write"
+  ],
+  "scopes": [
+    "read:jira-work",
+    "write:jira-work",
+    "read:jira-user"
+  ],
+  "modules": {
+    "webhooks": [
+      {
+        "key": "jira-issue-created-webhook",
+        "event": "jira:issue_created",
+        "url": "/api/addon/webhooks/issue-created",
+        "excludeBody": false,
+        "filter": "project = @project"
+      },
+      {
+        "key": "jira-issue-updated-webhook",
+        "event": "jira:issue_updated",
+        "url": "/api/addon/webhooks/issue-updated",
+        "excludeBody": false,
+        "filter": "project = @project"
+      },
+      {
+        "key": "jira-issue-deleted-webhook",
+        "event": "jira:issue_deleted",
+        "url": "/api/addon/webhooks/issue-deleted",
+        "excludeBody": false,
+        "filter": "project = @project"
+      }
+    ],
+    "panels": [
+      {
+        "key": "sync-status-panel",
+        "location": "atl.jira.view.issue.right.context",
+        "name": {
+          "value": "Xurrent Senkronizasyon Durumu"
+        },
+        "url": "/jira/addon/sync-status?issueKey={issue.key}",
+        "weight": 100,
+        "tooltip": {
+          "value": "Bu sorunun Xurrent'deki senkronizasyon durumunu gösterir"
+        }
+      }
+    ],
+    "generalPages": [
+      {
+        "key": "addon-settings-page",
+        "weight": 1000,
+        "name": {
+          "value": "Jira-Xurrent Ayarları"
+        },
+        "url": "/jira/addon/settings",
+        "location": "admin",
+        "section": "admin_plugins_menu"
+      }
+    ],
+    "webItems": [
+      {
+        "key": "sync-issue-action",
+        "location": "operations-top-level-menu",
+        "name": {
+          "value": "Xurrent'e Senkronize Et"
+        },
+        "tooltip": {
+          "value": "Bu sorunun Xurrent'e senkronizasyonunu tetikle"
+        },
+        "url": "/jira/addon/manual-sync?issueKey={issue.key}",
+        "icon": {
+          "width": 16,
+          "height": 16,
+          "url": "/images/sync-icon.png"
+        }
+      }
+    ]
+  },
+  "apiVersion": 1,
+  "apiMigrations": {
+    "gdpr": true
+  }
+}

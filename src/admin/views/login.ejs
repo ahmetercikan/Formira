@@ -1,0 +1,138 @@
+<%- include('partials/head', { title: 'Admin Login | Formira' }) %>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 text-slate-900 antialiased">
+  <div class="absolute inset-0 pointer-events-none">
+    <div class="absolute left-10 top-10 h-40 w-40 rounded-full bg-indigo-200/40 blur-3xl"></div>
+    <div class="absolute right-10 bottom-10 h-48 w-48 rounded-full bg-emerald-200/30 blur-3xl"></div>
+  </div>
+
+  <div class="w-full max-w-sm relative">
+    <div class="flex flex-col items-center mb-8">
+      <%- include('partials/brand', { size: 'hero' }) %>
+      <h1 class="text-3xl font-bold tracking-tight text-slate-900 mb-2">Platform Access</h1>
+      <p class="text-slate-500 text-sm text-center">Formira Integration Hub'a giriş yapın.</p>
+    </div>
+
+    <div class="card p-8">
+      <% if (typeof errorMessage !== 'undefined' && errorMessage) { %>
+        <div class="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-3 text-sm">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+          <span><%= errorMessage %></span>
+        </div>
+      <% } %>
+
+      <div id="errorAlert" class="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 hidden items-center gap-3 text-sm transition-all">
+        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+        <span id="errorMessage"></span>
+      </div>
+
+      <form id="loginForm" class="space-y-5">
+        <div>
+          <label for="password" class="block text-xs font-semibold text-slate-700 mb-2">Master Password</label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+              <i data-lucide="lock" class="h-4 w-4 text-slate-400"></i>
+            </div>
+            <input
+              type="password"
+              id="password"
+              class="input-field w-full pl-11 pr-4 py-3 rounded-2xl text-slate-900 placeholder-slate-400 text-sm"
+              placeholder="Güvenli anahtarınızı girin..."
+              autocomplete="current-password"
+              required
+              autofocus
+            >
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="handleLogin()"
+          id="submitBtn"
+          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-2xl transition-all duration-200 flex items-center justify-center gap-2 text-sm active:scale-[0.98] shadow-sm"
+        >
+          <span id="btnText" class="flex items-center gap-2">
+            Giriş Yap <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </span>
+          <i data-lucide="loader-2" class="w-4 h-4 animate-spin hidden" id="loadingIcon"></i>
+        </button>
+      </form>
+    </div>
+
+    <% if (process.env.NODE_ENV !== 'production') { %>
+      <div class="mt-6 flex items-center gap-2 justify-center text-xs text-slate-400">
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
+        </span>
+        Development Environment
+      </div>
+    <% } %>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    const passwordField = document.getElementById('password');
+
+    passwordField.addEventListener('keypress', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); handleLogin(); }
+    });
+
+    function showError(message) {
+      const errorAlert = document.getElementById('errorAlert');
+      const errorMessage = document.getElementById('errorMessage');
+      errorMessage.textContent = message;
+      errorAlert.classList.remove('hidden');
+      errorAlert.classList.add('flex');
+    }
+
+    function hideError() {
+      const errorAlert = document.getElementById('errorAlert');
+      errorAlert.classList.add('hidden');
+      errorAlert.classList.remove('flex');
+    }
+
+    async function handleLogin() {
+      hideError();
+
+      const password = passwordField.value.trim();
+      if (!password) {
+        showError('Şifre gereklidir.');
+        return;
+      }
+
+      const submitBtn = document.getElementById('submitBtn');
+      const btnText = document.getElementById('btnText');
+      const loadingIcon = document.getElementById('loadingIcon');
+
+      submitBtn.disabled = true;
+      btnText.classList.add('hidden');
+      loadingIcon.classList.remove('hidden');
+
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password })
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+          showError(result.error || 'Giriş başarısız.');
+          return;
+        }
+
+        setTimeout(() => { window.location.href = '/tenants'; }, 600);
+      } catch (error) {
+        showError(error.message || 'Beklenmeyen bir hata oluştu.');
+      } finally {
+        submitBtn.disabled = false;
+        btnText.classList.remove('hidden');
+        loadingIcon.classList.add('hidden');
+      }
+    }
+  </script>
+</body>
+</html>

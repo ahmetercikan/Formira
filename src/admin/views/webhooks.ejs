@@ -1,0 +1,485 @@
+<%- include('partials/head', { title: 'Webhooks | Formira' }) %>
+<style>
+  .toggle { position: relative; display: inline-block; width: 38px; height: 22px; cursor: pointer; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-track { position: absolute; inset: 0; background: #e2e8f0; border-radius: 22px; transition: 0.2s; }
+  .toggle-thumb { position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .toggle input:checked ~ .toggle-track { background: #4f46e5; }
+  .toggle input:checked ~ .toggle-thumb { transform: translateX(16px); }
+  #webhookModal { opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+  #webhookModal.active { opacity: 1; pointer-events: auto; }
+  .modal-content { transform: scale(0.97); transition: transform 0.2s ease; }
+  #webhookModal.active .modal-content { transform: scale(1); }
+</style>
+</head>
+<body class="antialiased">
+  <div class="admin-shell">
+    <%- include('partials/sidebar', { active: 'webhooks', tenant, tenantScoped: true }) %>
+    <main class="admin-main">
+      <%- include('partials/topbar', { tenant, searchPlaceholder: 'Webhooks içinde ara...' }) %>
+      <div class="admin-content">
+        <div class="max-w-5xl space-y-6">
+          <div class="page-head">
+            <div>
+              <h1>Webhooks</h1>
+              <p>Olay tabanlı webhook yapılandırmalarını ve hata kuyruklarını yönetin.</p>
+            </div>
+            <div class="page-head__actions">
+              <button onclick="openCreateWebhookModal()"
+                class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i> Yeni Webhook
+              </button>
+            </div>
+          </div>
+
+          <div id="successAlert" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-2xl items-center gap-2 text-sm font-medium">
+            <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i> <span id="successMessage"></span>
+          </div>
+          <div id="errorAlert" class="hidden bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl items-center gap-2 text-sm font-medium">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i> <span id="errorMessage"></span>
+          </div>
+
+          <div id="webhooksList" class="space-y-3">
+            <div class="card p-8 text-center text-slate-400 flex flex-col items-center">
+              <i data-lucide="loader" class="w-5 h-5 animate-spin mb-2 text-indigo-400"></i>
+              <span class="text-xs font-medium">Yükleniyor...</span>
+            </div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <button onclick="this.nextElementSibling.classList.toggle('hidden')"
+              class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 transition-colors">
+              <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="radio" class="w-4 h-4 text-indigo-500"></i> Gelen Webhook Dinleyicileri
+              </h2>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+            </button>
+
+            <div class="hidden border-t border-slate-100 p-5 space-y-4">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                  <div class="flex items-center gap-2 mb-3">
+                    <div class="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
+                      <img src="https://simpleicons.org/icons/jira.svg" class="w-3.5 h-3.5 opacity-60">
+                    </div>
+                    <div class="flex-1">
+                      <p class="text-xs font-semibold text-slate-800">Jira Receiver</p>
+                      <div class="flex items-center gap-1.5 mt-0.5">
+                        <span class="w-1.5 h-1.5 rounded-full <%= jiraSecretConfigured ? 'bg-emerald-500' : 'bg-rose-500' %> inline-block"></span>
+                        <span class="text-[10px] font-medium <%= jiraSecretConfigured ? 'text-emerald-600' : 'text-rose-600' %>">
+                          <%= jiraSecretConfigured ? 'Güvenli' : 'Yapılandırılmamış' %>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex gap-1.5">
+                    <input type="text" readonly id="jiraUrl" class="input-field font-mono text-[10px] py-1.5 px-2 cursor-default bg-white" value="<%= jiraWebhookUrl %>">
+                    <button onclick="copyToClipboard('jiraUrl', this)" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 transition-colors shrink-0">
+                      <i data-lucide="copy" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                  <div class="flex gap-1.5 mt-2">
+                    <button onclick="testJiraWebhook('<%= tenant.id %>', this)" class="flex-1 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-white text-[10px] font-medium transition-colors">Test Et</button>
+                    <button onclick="regenerateJiraSecret('<%= tenant.id %>', this)" class="flex-1 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 text-[10px] font-medium transition-colors">Anahtarı Yenile</button>
+                  </div>
+                  <div id="jiraLogs" class="hidden mt-2 max-h-32 overflow-y-auto bg-white border border-slate-200 rounded-lg p-2 text-[10px] text-slate-500">
+                    Log akışı kısıtlı. Ana günlüklerde bakın.
+                  </div>
+                  <button onclick="toggleJiraLogs()" class="mt-1.5 text-[10px] text-indigo-500 hover:underline">Loglar</button>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                  <div class="flex items-center gap-2 mb-3">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                      <img src="https://simpleicons.org/icons/4me.svg" class="w-3.5 h-3.5 opacity-60">
+                    </div>
+                    <div class="flex-1">
+                      <p class="text-xs font-semibold text-slate-800">4me Receiver</p>
+                      <div class="flex items-center gap-1.5 mt-0.5">
+                        <span class="w-1.5 h-1.5 rounded-full <%= xurrentSecretConfigured ? 'bg-emerald-500' : 'bg-rose-500' %> inline-block"></span>
+                        <span class="text-[10px] font-medium <%= xurrentSecretConfigured ? 'text-emerald-600' : 'text-rose-600' %>">
+                          <%= xurrentSecretConfigured ? 'Güvenli' : 'Yapılandırılmamış' %>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex gap-1.5">
+                    <input type="text" readonly id="xurrentUrl" class="input-field font-mono text-[10px] py-1.5 px-2 cursor-default bg-white" value="<%= xurrentWebhookUrl %>">
+                    <button onclick="copyToClipboard('xurrentUrl', this)" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 transition-colors shrink-0">
+                      <i data-lucide="copy" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                  <div class="flex gap-1.5 mt-2">
+                    <button onclick="testXurrentWebhook('<%= tenant.id %>', this)" class="flex-1 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-white text-[10px] font-medium transition-colors">Test Et</button>
+                    <button onclick="regenerateXurrentSecret('<%= tenant.id %>', this)" class="flex-1 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 text-[10px] font-medium transition-colors">Anahtarı Yenile</button>
+                  </div>
+                  <div id="xurrentLogs" class="hidden mt-2 max-h-32 overflow-y-auto bg-white border border-slate-200 rounded-lg p-2 text-[10px] text-slate-500">
+                    Log akışı kısıtlı. Ana günlüklerde bakın.
+                  </div>
+                  <button onclick="toggleXurrentLogs()" class="mt-1.5 text-[10px] text-indigo-500 hover:underline">Loglar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <button onclick="this.nextElementSibling.classList.toggle('hidden')"
+              class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 transition-colors">
+              <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="layers" class="w-4 h-4 text-slate-500"></i> Hata Yönetimi
+              </h2>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+            </button>
+
+            <div class="hidden border-t border-slate-100 p-5">
+              <div class="flex justify-end gap-2 mb-4">
+                <button onclick="loadWebhookQueue()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium transition-colors">
+                  <i data-lucide="refresh-cw" class="w-3 h-3"></i> Yenile
+                </button>
+              </div>
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div>
+                  <h3 class="text-xs font-semibold text-slate-600 mb-2 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> Bekleyen
+                  </h3>
+                  <div id="queueList" class="space-y-2">
+                    <div class="p-3 border border-dashed border-slate-200 rounded-xl text-center text-slate-400 text-xs">Yükleniyor...</div>
+                  </div>
+                </div>
+                <div>
+                  <h3 class="text-xs font-semibold text-slate-600 mb-2 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-rose-400 inline-block"></span> Başarısız
+                  </h3>
+                  <div id="deadLetterList" class="space-y-2">
+                    <div class="p-3 border border-dashed border-slate-200 rounded-xl text-center text-slate-400 text-xs">Yükleniyor...</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="webhookModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none;">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeModal()"></div>
+    <div class="modal-content relative z-10 w-full max-w-lg rounded-[28px] bg-white border border-slate-200 shadow-xl">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+        <h2 id="modalTitle" class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+          <i data-lucide="webhook" class="w-4 h-4 text-indigo-600"></i> Yeni Webhook Ekle
+        </h2>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6">
+        <form id="webhookForm" data-webhook-id="" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Webhook Adı</label>
+            <input type="text" id="webhookName" class="input-field" placeholder="Örn. SLACK_BILDIRIM" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Hedef URL</label>
+            <input type="url" id="webhookUrl" class="input-field" placeholder="https://" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Olay Abonelikleri</label>
+            <div class="grid grid-cols-2 gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-900">
+                <input type="checkbox" name="event" value="sync" class="eventCheckbox rounded border-slate-300 text-indigo-600"> Sync Tamamlandı
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-900">
+                <input type="checkbox" name="event" value="error" class="eventCheckbox rounded border-slate-300 text-indigo-600"> Sync Hatası
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-900">
+                <input type="checkbox" name="event" value="conflict" class="eventCheckbox rounded border-slate-300 text-indigo-600"> Veri Çakışması
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-900">
+                <input type="checkbox" name="event" value="retry" class="eventCheckbox rounded border-slate-300 text-indigo-600"> Yeniden Deneme
+              </label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Özel Başlıklar (JSON)</label>
+            <textarea id="webhookHeaders" class="input-field text-xs font-mono" rows="3" placeholder='{"Authorization": "Bearer..."}'></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Durum</label>
+            <select id="webhookStatus" class="input-field text-sm">
+              <option value="active">Aktif</option>
+              <option value="inactive">Pasif</option>
+            </select>
+          </div>
+          <div class="pt-2 flex justify-end gap-3">
+            <button type="button" onclick="closeModal()" class="px-5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition-colors">İptal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors shadow-sm">Kaydet</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+    const tenantId = '<%= tenant.id %>';
+
+    function showAlert(type, message) {
+      const alertDiv = document.getElementById(type + 'Alert');
+      const msgSpan = document.getElementById(type + 'Message');
+      msgSpan.textContent = message;
+      alertDiv.classList.remove('hidden');
+      alertDiv.classList.add('flex');
+      lucide.createIcons();
+      setTimeout(() => { alertDiv.classList.add('hidden'); alertDiv.classList.remove('flex'); }, 5000);
+    }
+
+    function copyToClipboard(elementId, btn) {
+      const el = document.getElementById(elementId);
+      navigator.clipboard.writeText(el.value || el.textContent).then(() => {
+        const og = btn.innerHTML;
+        btn.innerHTML = `<i data-lucide="check" class="w-3 h-3 text-emerald-600"></i>`;
+        lucide.createIcons();
+        setTimeout(() => { btn.innerHTML = og; lucide.createIcons(); }, 2000);
+      });
+    }
+
+    function copyUrl(url) {
+      navigator.clipboard.writeText(url).then(() => {
+        showAlert('success', 'URL kopyalandı.');
+      });
+    }
+
+    function openCreateWebhookModal() {
+      document.getElementById('modalTitle').innerHTML = '<i data-lucide="webhook" class="w-4 h-4 text-indigo-600"></i> Yeni Webhook Ekle';
+      document.getElementById('webhookForm').reset();
+      document.getElementById('webhookForm').dataset.webhookId = '';
+      document.getElementById('webhookModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('webhookModal').classList.add('active'), 10);
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('webhookModal');
+      modal.classList.remove('active');
+      setTimeout(() => modal.style.display = 'none', 200);
+    }
+
+    function editWebhook(webhookId) {
+      const webhooks = JSON.parse(localStorage.getItem('webhooks') || '[]');
+      const webhook = webhooks.find(w => w.id === webhookId);
+      if (!webhook) return showAlert('error', 'Webhook bulunamadı.');
+      document.getElementById('modalTitle').innerHTML = '<i data-lucide="webhook" class="w-4 h-4 text-indigo-600"></i> Webhook Düzenle';
+      document.getElementById('webhookName').value = webhook.name;
+      document.getElementById('webhookUrl').value = webhook.url;
+      document.getElementById('webhookStatus').value = webhook.status || 'active';
+      document.getElementById('webhookHeaders').value = webhook.headers ? JSON.stringify(webhook.headers, null, 2) : '{}';
+      document.querySelectorAll('.eventCheckbox').forEach(cb => { cb.checked = (webhook.events || []).includes(cb.value); });
+      document.getElementById('webhookForm').dataset.webhookId = webhookId;
+      document.getElementById('webhookModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('webhookModal').classList.add('active'), 10);
+      lucide.createIcons();
+    }
+
+    async function toggleWebhookStatus(webhookId, isActive) {
+      try {
+        const res = await fetch(`/api/v1/tenants/${tenantId}/webhooks/${webhookId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: isActive ? 'active' : 'inactive' })
+        });
+        if (!res.ok) { const err = await res.json(); showAlert('error', err.error || 'Güncelleme hatası'); loadWebhooks(); }
+      } catch (e) { showAlert('error', e.message); loadWebhooks(); }
+    }
+
+    async function loadWebhooks() {
+      try {
+        const res = await fetch(`/api/v1/tenants/${tenantId}/webhooks`);
+        if (!res.ok) throw new Error('Fetch rejected');
+        const webhooks = await res.json();
+        const c = document.getElementById('webhooksList');
+        if (webhooks.length === 0) {
+          c.innerHTML = `
+            <div class="card p-12 text-center flex flex-col items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center">
+                <i data-lucide="webhook" class="w-6 h-6 text-slate-400"></i>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-slate-700">Henüz webhook yok</p>
+                <p class="text-xs text-slate-400 mt-1">İlk webhook'unuzu oluşturmak için "Yeni Webhook" butonuna tıklayın.</p>
+              </div>
+            </div>`;
+        } else {
+          c.innerHTML = webhooks.map(w => {
+            const successRate = w.success_rate !== undefined ? Math.round(w.success_rate) : null;
+            const rateColor = successRate === null ? 'text-slate-400' : successRate >= 90 ? 'text-emerald-600' : successRate >= 70 ? 'text-amber-600' : 'text-rose-600';
+            const lastTriggered = w.last_triggered_at ? new Date(w.last_triggered_at).toLocaleString('tr-TR') : 'Hiç';
+            const events = w.events || (typeof w.events === 'string' ? JSON.parse(w.events) : []);
+            return `
+            <div class="card p-5 hover:border-indigo-200 hover:shadow-sm transition-all">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0 mt-0.5">
+                  <i data-lucide="webhook" class="w-4.5 h-4.5 text-indigo-600"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 mb-1">
+                    <h3 class="text-sm font-semibold text-slate-900">${w.name}</h3>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full border font-semibold ${w.status === 'active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">
+                      ${w.status === 'active' ? 'Aktif' : 'Pasif'}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400 font-mono truncate">${w.url}</span>
+                    <button onclick="copyUrl('${w.url}')" class="text-slate-300 hover:text-slate-500 shrink-0 transition-colors">
+                      <i data-lucide="copy" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0 ml-2">
+                  <label class="toggle">
+                    <input type="checkbox" ${w.status === 'active' ? 'checked' : ''} onchange="toggleWebhookStatus('${w.id}', this.checked)">
+                    <span class="toggle-track"></span>
+                    <span class="toggle-thumb"></span>
+                  </label>
+                  <button onclick="editWebhook('${w.id}')" class="text-slate-400 hover:text-slate-600 transition-colors" title="Ayarlar">
+                    <i data-lucide="eye" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wide">Olaylar</span>
+                  ${events.map(e => `<span class="text-xs bg-slate-100 text-slate-600 font-medium px-2.5 py-0.5 rounded-md">${e}</span>`).join('')}
+                  ${events.length === 0 ? '<span class="text-xs text-slate-300 italic">—</span>' : ''}
+                </div>
+                <div class="flex items-center gap-6">
+                  <div class="text-right">
+                    <p class="text-[10px] text-slate-400 font-medium">Son Tetiklenme</p>
+                    <p class="text-xs font-semibold text-slate-700">${lastTriggered}</p>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-[10px] text-slate-400 font-medium">Başarı Oranı</p>
+                    <p class="text-xs font-semibold ${rateColor}">${successRate !== null ? '%' + successRate : '—'}</p>
+                  </div>
+                </div>
+              </div>
+            </div>`;
+          }).join('');
+        }
+        lucide.createIcons();
+        localStorage.setItem('webhooks', JSON.stringify(webhooks));
+      } catch (e) { showAlert('error', 'Hata: ' + e.message); }
+    }
+
+    async function deleteWebhook(id) {
+      if (!confirm('Bu webhook silinecek. Emin misiniz?')) return;
+      try {
+        const res = await fetch(`/api/v1/tenants/${tenantId}/webhooks/${id}`, { method: 'DELETE' });
+        if (res.ok) { showAlert('success', 'Webhook silindi.'); loadWebhooks(); }
+        else { const err = await res.json(); showAlert('error', err.error || err.message); }
+      } catch (e) { showAlert('error', e.message); }
+    }
+
+    document.getElementById('webhookForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = e.target.dataset.webhookId;
+      const data = {
+        name: document.getElementById('webhookName').value,
+        url: document.getElementById('webhookUrl').value,
+        events: Array.from(document.querySelectorAll('.eventCheckbox:checked')).map(c => c.value),
+        headers: JSON.parse(document.getElementById('webhookHeaders').value || '{}'),
+        status: document.getElementById('webhookStatus').value
+      };
+      try {
+        const res = await fetch(id ? `/api/v1/tenants/${tenantId}/webhooks/${id}` : `/api/v1/tenants/${tenantId}/webhooks`, {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        if (res.ok) { showAlert('success', id ? 'Webhook güncellendi.' : 'Webhook oluşturuldu.'); closeModal(); loadWebhooks(); }
+        else { const err = await res.json(); showAlert('error', err.error); }
+      } catch (er) { showAlert('error', er.message); }
+    });
+
+    function toggleJiraLogs() { document.getElementById('jiraLogs').classList.toggle('hidden'); }
+    function toggleXurrentLogs() { document.getElementById('xurrentLogs').classList.toggle('hidden'); }
+
+    async function apiPost(url, btn) {
+      const og = btn.innerHTML; btn.disabled = true;
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+        const j = await r.json();
+        if (r.ok) showAlert('success', 'İşlem başarılı.');
+        else showAlert('error', j.error || j.message);
+      } catch (e) { showAlert('error', 'Hata: ' + e.message); }
+      finally { btn.innerHTML = og; btn.disabled = false; lucide.createIcons(); }
+    }
+
+    function testJiraWebhook(tid, btn) { apiPost(`/api/tenants/${tid}/webhooks/jira/test`, btn); }
+    function testXurrentWebhook(tid, btn) { apiPost(`/api/tenants/${tid}/webhooks/xurrent/test`, btn); }
+    function regenerateJiraSecret(tid, btn) { if (confirm('Secret yenilenecek, mevcut bağlantılar etkilenebilir. Emin misiniz?')) { apiPost(`/api/tenants/${tid}/webhooks/jira/regenerate-secret`, btn); setTimeout(() => location.reload(), 1500); } }
+    function regenerateXurrentSecret(tid, btn) { if (confirm('Secret yenilenecek, mevcut bağlantılar etkilenebilir. Emin misiniz?')) { apiPost(`/api/tenants/${tid}/webhooks/xurrent/regenerate-secret`, btn); setTimeout(() => location.reload(), 1500); } }
+
+    async function loadWebhookQueue() {
+      try {
+        const res = await fetch(`/api/v1/tenants/${tenantId}/webhooks/queue`);
+        const items = await res.json();
+        const c = document.getElementById('queueList');
+        if (!Array.isArray(items) || items.length === 0) {
+          c.innerHTML = '<div class="p-3 border border-dashed border-slate-200 rounded-xl text-center text-emerald-600 text-xs font-medium">Kuyruk temiz.</div>';
+        } else {
+          c.innerHTML = items.map(i => `
+            <div class="bg-white border border-slate-200 p-3 rounded-xl flex items-center justify-between">
+              <div>
+                <span class="text-xs font-semibold text-amber-700">${i.event || ''}</span>
+                <p class="text-[10px] text-slate-400 mt-0.5">Deneme ${i.retry_count || 0}/${i.max_retries || 3} — ${i.next_retry_at ? new Date(i.next_retry_at).toLocaleTimeString('tr-TR') : ''}</p>
+              </div>
+              <div class="flex gap-1">
+                <button onclick="manualRetryWebhook('${i.id}')" class="p-1.5 bg-amber-50 border border-amber-200 text-amber-600 rounded-lg hover:bg-amber-100"><i data-lucide="refresh-cw" class="w-3 h-3"></i></button>
+                <button onclick="moveQueueItemToDL('${i.id}')" class="p-1.5 bg-rose-50 border border-rose-200 text-rose-600 rounded-lg hover:bg-rose-100"><i data-lucide="x" class="w-3 h-3"></i></button>
+              </div>
+            </div>`).join('');
+        }
+        lucide.createIcons();
+      } catch (e) { }
+    }
+
+    async function loadDeadLetterQueue() {
+      try {
+        const res = await fetch(`/api/v1/tenants/${tenantId}/webhooks/dead-letter`);
+        const items = await res.json();
+        const c = document.getElementById('deadLetterList');
+        if (!Array.isArray(items) || items.length === 0) {
+          c.innerHTML = '<div class="p-3 border border-dashed border-slate-200 rounded-xl text-center text-emerald-600 text-xs font-medium">Temiz.</div>';
+        } else {
+          c.innerHTML = items.map(i => `
+            <div class="bg-white border border-rose-200 p-3 rounded-xl">
+              <span class="text-xs font-semibold text-rose-700">${i.event || ''}</span>
+              <p class="text-[10px] text-slate-400 mt-0.5 truncate">Neden: ${i.reason || ''}</p>
+            </div>`).join('');
+        }
+      } catch (e) { }
+    }
+
+    function manualRetryWebhook(qid) {
+      if (confirm('Yeniden denensin mi?')) {
+        apiPost(`/api/v1/tenants/${tenantId}/webhooks/queue/${qid}/retry`, document.createElement('div'));
+        setTimeout(loadWebhookQueue, 1000);
+      }
+    }
+
+    async function moveQueueItemToDL(qid) {
+      if (confirm('Başarısız olarak işaretlensin mi?')) {
+        await fetch(`/api/v1/tenants/${tenantId}/webhooks/queue/${qid}/dead-letter`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'Manuel İptal' })
+        });
+        loadWebhookQueue(); loadDeadLetterQueue();
+      }
+    }
+
+    window.addEventListener('load', () => { loadWebhooks(); loadWebhookQueue(); loadDeadLetterQueue(); });
+  </script>
+</body>
+</html>

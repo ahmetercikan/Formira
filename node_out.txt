@@ -1,0 +1,4 @@
+selfservice-it FAIL 401
+DGPAYS FAIL 400
+dgpays FAIL 400
+DGPAYS-IT FAIL 400

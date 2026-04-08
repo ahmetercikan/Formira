@@ -1,0 +1,154 @@
+<%- include('partials/head', { title: 'Dashboard | Formira' }) %>
+<body class="antialiased">
+  <div class="admin-shell">
+    <%- include('partials/sidebar', { active: 'dashboard', tenant: null, tenantScoped: false }) %>
+    <main class="admin-main">
+      <%- include('partials/topbar', { tenant: null, searchPlaceholder: 'Ara...' }) %>
+      <div class="admin-content">
+        <div class="space-y-6">
+          <div class="page-head">
+            <div>
+              <h1>Dashboard</h1>
+              <p>Entegrasyon sistemi, tenant dağılımı ve operasyon özetini görüntüleyin.</p>
+            </div>
+            <div class="page-head__actions">
+              <span class="status-badge status-badge--online">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                Sistem Aktif
+              </span>
+              <button class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Yenile
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+            <div class="card p-6">
+              <div class="flex items-center justify-between mb-5">
+                <h3 class="text-sm font-medium text-slate-500">Tenant Sayısı</h3>
+                <div class="w-11 h-11 rounded-2xl bg-blue-50 flex items-center justify-center">
+                  <i data-lucide="building-2" class="w-5 h-5 text-blue-600"></i>
+                </div>
+              </div>
+              <p class="text-4xl font-bold text-slate-900 tracking-tight"><%= tenants ? tenants.length : 0 %></p>
+              <div class="mt-4 w-full h-2 bg-slate-100 rounded-full"><div class="h-2 bg-blue-500 rounded-full" style="width: 70%"></div></div>
+            </div>
+
+            <div class="card p-6">
+              <div class="flex items-center justify-between mb-5">
+                <h3 class="text-sm font-medium text-slate-500">Aktif Bağlantılar</h3>
+                <div class="w-11 h-11 rounded-2xl bg-emerald-50 flex items-center justify-center">
+                  <i data-lucide="plug-zap" class="w-5 h-5 text-emerald-600"></i>
+                </div>
+              </div>
+              <p class="text-4xl font-bold text-slate-900 tracking-tight">24</p>
+              <div class="mt-4 w-full h-2 bg-slate-100 rounded-full"><div class="h-2 bg-emerald-500 rounded-full" style="width: 85%"></div></div>
+            </div>
+
+            <div class="card p-6">
+              <div class="flex items-center justify-between mb-5">
+                <h3 class="text-sm font-medium text-slate-500">Başarı Oranı</h3>
+                <div class="w-11 h-11 rounded-2xl bg-indigo-50 flex items-center justify-center">
+                  <i data-lucide="shield-check" class="w-5 h-5 text-indigo-600"></i>
+                </div>
+              </div>
+              <p class="text-4xl font-bold text-slate-900 tracking-tight">99.8<span class="text-lg font-medium text-slate-400">%</span></p>
+              <div class="mt-4 w-full h-2 bg-slate-100 rounded-full"><div class="h-2 bg-indigo-500 rounded-full" style="width: 99%"></div></div>
+            </div>
+
+            <div class="card p-6">
+              <div class="flex items-center justify-between mb-5">
+                <h3 class="text-sm font-medium text-slate-500">Bekleyen Kuyruk</h3>
+                <div class="w-11 h-11 rounded-2xl bg-amber-50 flex items-center justify-center">
+                  <i data-lucide="clock-3" class="w-5 h-5 text-amber-600"></i>
+                </div>
+              </div>
+              <p class="text-4xl font-bold text-slate-900 tracking-tight">0</p>
+              <div class="mt-4 w-full h-2 bg-slate-100 rounded-full"><div class="h-2 bg-amber-500 rounded-full" style="width: 5%"></div></div>
+            </div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <div>
+                <h2 class="text-lg font-semibold text-slate-900">Aktif Tenant'lar</h2>
+                <p class="text-sm text-slate-500 mt-1">Panelde yönetilen şirket yapılarını buradan inceleyin.</p>
+              </div>
+              <a href="/tenants" class="text-sm font-semibold text-indigo-600 hover:text-indigo-700 transition-colors flex items-center gap-1">
+                Tümünü Gör <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+              </a>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full">
+                <thead>
+                  <tr>
+                    <th class="table-header">Ad</th>
+                    <th class="table-header">Slug</th>
+                    <th class="table-header">Durum</th>
+                    <th class="table-header text-right">İşlemler</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <% if (tenants && tenants.length > 0) { %>
+                    <% tenants.forEach(t => { %>
+                      <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="table-cell">
+                          <div class="flex items-center gap-3">
+                            <span class="w-10 h-10 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0">
+                              <%= t.name.substring(0,2).toUpperCase() %>
+                            </span>
+                            <span class="font-semibold text-sm text-slate-900"><%= t.name %></span>
+                          </div>
+                        </td>
+                        <td class="table-cell">
+                          <span class="font-mono text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded-lg"><%= t.slug %></span>
+                        </td>
+                        <td class="table-cell">
+                          <% if (t.status === 'active') { %>
+                            <span class="status-badge status-badge--online">
+                              <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Aktif
+                            </span>
+                          <% } else { %>
+                            <span class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200 px-3 py-2 rounded-full">
+                              <span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span> <%= t.status %>
+                            </span>
+                          <% } %>
+                        </td>
+                        <td class="table-cell text-right space-x-2">
+                          <a href="/sync-links/<%= t.id %>" class="inline-flex items-center px-4 py-2 rounded-2xl text-xs font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all">
+                            Linkler
+                          </a>
+                          <a href="/settings/<%= t.id %>" class="inline-flex items-center px-4 py-2 rounded-2xl text-xs font-medium text-indigo-600 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition-all">
+                            Ayarlar
+                          </a>
+                        </td>
+                      </tr>
+                    <% }); %>
+                  <% } else { %>
+                    <tr>
+                      <td colspan="4" class="px-6 py-16 text-center">
+                        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 mb-4">
+                          <i data-lucide="database" class="w-6 h-6 text-slate-400"></i>
+                        </div>
+                        <p class="text-slate-400 text-sm font-medium">Henüz tenant yok.</p>
+                        <a href="/tenants" class="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors">
+                          Tenant Ekle
+                        </a>
+                      </td>
+                    </tr>
+                  <% } %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

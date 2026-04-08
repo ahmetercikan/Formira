@@ -1,0 +1,633 @@
+Opet - Xurrent (4me) lntegation
+Table of Contents
+System Overview
+How Opet Requests Enter Xurrent
+Automation Rules
+Ticket Number Extraction Logic
+Integration Flow: Status Update (Close / WFC)
+Integration Flow: Note Added
+Status Mapping
+Webhook Payload
+Middleware Server (opet.js)
+SOAP Communication with Opet CRM
+Loop Prevention
+Xurrent-Side Configuration
+Middleware Server Configuration
+Opet CRM-Side Requirements
+
+
+
+System Overview
+
+This is a one-directional integration that synchronizes updates from Xurrent (4me) to Opet's CRM system. When agents in Xurrent add notes or change the status of an Opet- originated request, Xurrent calls a standalone Node.js middleware server, which translates the webhook payload into a SOAP request and forwards it to Opet's WCF-based CRM ticket service.
+
+Architecture
+
+OPET CRNMIDDLEWARE ( opet . j s)XURRENT (4me)
+
+
+Request  c reated by Opet  ( pers
+
+V
+Rule 1: Extract t1cket number f rom subj ect,  store i
+
+V
+
+Agents wo rk on the request
+
+V
+Rule 2 : Status -• comp teted / Rule 3 : Pub11c note added
+V
+Rece1ves JSON webhook<————Xu rrent sends webhook (I 1cketnunber, status, ("Opet Integrat 1on" ) desc r1pt1on)
+
+V
+Bu11ds SOAP envelope (Update4meT1cket)
+V
+Rece1ves SOAP request
+<————
+Sends to€RN
+¥CF
+serv1ce
+(T1cket Se rv1ce. svc)
+
+v1a HTTPS on
+po rt
+444
+
+V
+Updates Opet t1cket
+w1th status + descr1pt 1on
+
+
+Systems Involved
+
+System
+Role
+Protocol
+Endpoint
+
+Xurrent (4me)
+Ticket managemen t §rocessing
+
+HTTPS
+webhook
+
+Automation rules trigger outgoing webhooks
+
+
+Middleware
+Sewer
+
+Protocol translator (JSON -> SOAP)
+HTT IB083
+(inbound)* HTTP
+644
+(outbound)
+
+
+
+Standalone Node.js server ( opet. j s )
+
+
+Opet CRM
+Opet's ticket system (WCF
+service)
+
+SOAP over HTTPS
+
+
+opetweb. comdatat r. con: 444/0pet/C rose rv1
+
+
+How Opet Requests Enter Xurrent
+
+Opet creates requests in Xurrent via email or API integration. These requests are identified
+
+Requester: Person ID 1044 (the Opet integration user)
+Subject format: Contains a slash-separated Opet ticket number, e.g., "Ar1za B11d1r1n
+i BPT-12345” or "Kategori / 987654"
+
+The Opet ticket number is embedded in the subject line after the / separator. This is the key linking mechanism between the two systems.
+
+
+Automation Rules
+Three automation rules handle the Opet integration flow:
+
+Rule 1: "Opet" (Metadata Extraction on Create)
+
+Property
+Value
+ID
+15116
+Trigger
+on create
+Position
+7
+Status
+Enabled
+When it fires:
+A new request is created
+The requester is Opet (person ID 1044 )
+What it does:
+Extracts the source ticket number from the request
+First checks if supp t1er_request ID already has a value
+If yes: uses  supp11er_requestID  as the source ID
+If no: extracts the ticket number from the subject by splitting on / and taking the second part (trimmed)
+Stores the result in the request's sourcelD field
+Clears the  supp11er  field (resets it to empty)
+
+No webhook is called - this rule only sets metadata on the request for the other rules to use.
+
+
+Rule 2: "Opet Entegrasyon (Close)" (Status Update)
+
+
+Property
+Value
+ID
+15690
+Trigger
+on status update
+Position
+8
+Status
+Enabled
+When it fires (all conditions must be true):
+
+The requester is Opet ( requested_by. 1d = 1044 )
+The request has a sourcelD (was previously processed by Rule 1)
+The status changed to either conpteted OR wa1t 1ng_fo r_custoner What it sends:
+Calls webhook "Opet Integration" with:
+descr1pt 1on : The last public note text
+I 1cketnuober : Extracted from subject (split by / , second part, trimmed)
+status : Mapped Turkish status name (see Section 7)
+
+
+Rule 3: "Opet Entegrasyon (note added)" (Note Sync)
+
+Property
+Value
+ID
+16154
+Trigger
+on note added
+Position
+10
+Status
+Enabled
+When it fires (all conditions must be true):
+
+The requester is Opet ( requested_by. 1d = 1044 )
+The request has a sourcelD
+The last note is public ( med1um = default AND pub11c = I rue )
+The note was NOT added by Opet itself ( notes [last] . person. 1d != 1044 ) What it sends:
+Calls webhook "Opet Integration" with:
+descr1pt 1on : The last note text
+
+I 1cketnuober : Extracted from subject (split by / , second part, trimmed)
+status : Hardcoded to "Devan Ed1yo r"(In Progress)
+
+
+Ticket Number Extraction Logic
+The Opet ticket number is extracted from the Xurrent request subject using a consistent pattern across all rules:
+
+Subject: "Ariza Bildirimi / 0PT-12345"
+
+subject.split('/') Ill.strip
+
+Result: "0PT—12345"
+
+Step by step:
+Take the request subject string
+Split it by the / character
+Take index [1] (the second part, after the slash)
+Strip leading/trailing whitespace
+
+Fallback in Rule 1:
+
+If supp11er_requestID is already populated (e.g., from a previous run or external source), that value is used instead of parsing the subject
+Priority: supp11er_requestID > subject parsing
+
+This extracted ticket number is:
+Stored in sourcelD (by Rule 1)
+Sent as t1cketnunber in webhook payloads (by Rules 2 and 3)
+
+
+Integration Flow: Status Update (Close I WFC)
+When an agent completes a request or sets it to ”waiting for customer":
+
+Step 1:  Agent changes request status to "comp teted" or "wa1t 1ng_fo r_custone r" Step 2 : Autonat 1on Rule 2 eva luates aft cond1t 1onsaftI rue
+Step 3: Rule dete rn1nes the status st r1ng to send:
+— Ifconp teted-• "€evap tann1s  Ota rak  Kaydet"
+
+
+
+
+Step 4: Rule ext racts I 1cketnumber f rom subj ect  (sp11t by "/")
+
+Step 5 :  Xur rent  calls webhook "Opet  Integ rat 1on" w1th:
+{ desc r 1pt 1on, I 1cketnunber,  status }
+
+Step 6: N1ddteware server rece1ves the JSON webhook
+
+Step 7: PI1dd1ewa re bu11ds a SOAP envelope ca111ng Update4neT1cket w1th the three f1e1ds
+
+Step 8: N1ddteware sends SOAP request to Opet CRN at opetweb . condatat r. con: 444
+
+Step 9 : Opet CRN processes the update and retu rns success ( Flag: I rue/false) + message
+
+Step 10 : N1dd tewa re  returns the result to Xur rent as 3S0N
+
+
+
+Integration Flow: Note Added
+
+When an agent adds a public note to an Opet request:
+
+Step 1:  Agent adds a publ1c note to the request
+
+Step 2 : Autonat 1on Rule 3 evaluates aft cond1t 1onsaftI rue ( pub\.1c note, not by Opet , has sourcelD)
+
+Step 3: Status 1s hardcoded to "Devan Ed1yo r"(InProg ress)
+
+Step 4: Rule ext racts I 1cketnumber f rom subj ect
+
+Step 5: Xurrent calls webhook "Opet Integ rat 1on" w1th:
+{  desc r1pt1on,  I 1cketnunber,  status:  "Devan Ed1yo r"}
+
+Step 6—10 :  Same as  status  update  flow  (n1dd teware  -• SOAPOpet CRN)
+
+
+The hardcoded status "Devam Ed1yor" tells Opet's CRM that the ticket is being actively worked on.
+
+
+Status Mapping
+
+The integration uses Turkish status names when communicating with Opet's CRM:
+
+
+
+a aa a a w w  a aa a a --
+....W. WW-W
+
+
+Xurrent Status
+Opet CRM Status (Turkish)
+Meaning
+conp teted
+Cevaplanmis Olarak Kaydet
+Save as Answered
+walt1ng_for_customer
+ust yonlendirme yap
+Escalate Upward
+
+From Xurrent to Opet (Rule 3 - Note Added)
+
+Event
+Opet CRM Status (Turkish)
+Meaning
+Public note added by agent
+Devam Ediyor
+In Progress
+Important: Only two Xurrent statuses trigger a webhook ( conp1eted and
+walt1ng_for_custoner ). Other status transitions (e.g., ass1gned , 1n_progress , walt1ng_for ) do NOT notify Opet.
+
+
+Webhook Payload
+Both Rule 2 and Rule 3 call the same webhook endpoint "Opet Integration" with the same three fields:
+
+Field
+Source
+Description
+
+desc r1pt1on
+Last public note text
+The content of the most recent public note on the request
+
+I 1cketnuober
+
+Subject parsin
+g
+The Opet ticket number extracted from the subject (after the / )
+
+status
+
+Mapped value
+A Turkish status string indicating what action Opet CRM should take
+The Xurrent webhook wraps these in a standard envelope:
+
+
+"webhook_id": "...", "event": "automation_ru{e", "person_name": "...", "payload": f
+"description": ”We have resolved the issue by...", "ticketnumber": "OPT-12345",
+"status": "Cevap{anmis Olarak Kaydet"
+
+
+
+
+Middleware Server
+The middleware ( opet. j s ) is a standalone Node.js HTTP server that acts as a protocol translator between Xurrent's JSON webhooks and Opet's SOAP-based CRM service.
+
+What It Does
+Listens on port 8083 for incoming HTTP POST requests
+Parses the JSON body from the Xurrent webhook
+Validates that I 1cketnunber , status , and desc r1pt1on are present
+Builds a SOAP XML envelope for the Update4oeT1cket operation
+Sends the SOAP request via HTTPS to Opet's WCF service on port 444
+Parses the SOAP response (extracts Flag and Nessage from XML)
+Returns the result as JSON back to Xurrent
+
+Endpoints
+
+Method
+Path
+Purpose
+
+GET
+/heatth
+Health check - returns { status: "ok", I 1nestanp:
+
+
+
+
+POST
+/ (any path)
+
+Webhook receiver - processes Xurrent payloads
+
+Validation
+
+The server validates incoming requests in this order:
+
+Method must be POST (returns 405 otherwise)
+Body must not be empty (returns 400)
+Body must start with ( orf (returns 400 with first 50 chars for debugging)
+Body must be valid JSON (returns 500 on parse error)
+Payload must contain I 1cketnunber , status , and desc r1pt1on (returns 400)
+
+
+SOAP Communication with Opet CRM
+
+The middleware communicates with Opet's CRM using SOAP over HTTPS.
+
+Target Service
+
+
+Property
+Value
+URL
+https: //opetweb. coodatat r. con: 444/0pet/€ rnServ1ce/T1cketServ1ce. svc
+Protocol
+SOAP 1.1 over HTTPS
+Port
+444
+SOAP
+Action
+http://tempuri.org/ICrmTicketWcfService/Update4meTicket
+
+SOAP Operation: Update4meTicket
+This is the only operation used. It updates an existing ticket in Opet's CRM. Input Parameters:
+Parameter
+Source
+Description
+usedName
+Environment variable / config
+Fixed CRM integration username
+
+passwo rd
+Environment variable / config
+Fixed CRM integration password
+I 1cketNuober
+From webhook payload
+The Opet ticket number (extracted from Xurrent subject)
+
+
+From webhook payload
+The Turkish status string
+descr1pt 1on
+From webhook payload
+The note/description text from Xurrent
+Response: The CRM returns a SOAP response containing:
+
+Flag : I rue or false (whether the update succeeded)
+Nessage : A text message (error details if failed)
+
+XML Escaping
+All input values are XML-escaped before being inserted into the SOAP envelope to prevent injection:
+
+
+
+
+"  -> &quot;
+'  -> &apos;
+
+
+
+Loop Prevention
+The integration uses two mechanisms to prevent infinite loops:
+
+Mechanism 1: Requester Identity Check
+All three rules check requested_by. 1d = 1044 . Only requests originally created by the Opet user are processed. Internal requests from other users are never sent to Opet.
+
+Mechanism 2: Note Author Exclusion (Rule 3)
+Rule 3 includes the condition notes [last] . person. 1d != 1044 . This ensures:
+
+If Opet's system adds a note back to Xurrent (which would appear as person 1044), it will NOT trigger another webhook back to Opet
+Only notes added by Xurrent agents (non-Opet persons) trigger the webhook
+
+What Is NOT Prevented
+Rule 2 (status update) does not check who changed the status. If an automated process changes the status on behalf of Opet, it would still trigger the webhook. This is acceptable because status changes to conpteted or walt1ng_for_customer are expected to be final actions by agents.
+
+
+Xurrent-Side Configuration
+
+Prerequisites
+
+Item
+Value
+Purpose
+
+Opet person
+
+ID 1044
+The integration user representing Opet in Xurrent
+
+Webhook
+
+"Opet Integration"
+Registered webhook pointing to the middleware server
+sourceID field
+Custom field on Req e
+modelu
+
+stores the extracted Opet ticket number
+
+Webhook Registration
+
+The webhook "Opet Integration" must be registered in Xurrent pointing to:
+
+URL: http://<o1dd1eware—host»: 8083/ (or behind a reverse proxy with HTTPS)
+Method: POST
+Content-Type: application/json
+
+Automation Rule Setup
+Three rules must be created in this order:
+
+Position
+Name
+Trigger
+Purpose
+
+7
+
+Opet
+
+on create
+Extract ticket number, set sourcelD
+
+8
+
+Opet Entegrasyon (Close)
+on status update
+Notify Opet on completion/WFC
+
+10
+Opet Entegrasyon (note added)
+on note added
+
+Notify Opet on public notes
+
+Subject Line Convention
+
+Opet must format request subjects with the ticket number after a / separator:
+
+”Ar1za B11d1r1m1 / 0PT-12345”
+”Kategor1 / 987654”
+
+If this convention is not followed, the ticket number extraction will fail.
+
+
+Middleware Server Configuration
+
+Environment Variables
+
+Variable
+Default
+Description
+CRN_USERNANE
+4meEnteg rasyonKullan 1c1s1
+Username for authenticating with Opet CRM SOAP service
+
+CRN_PASSN0RD
+must lie set
+Password for authenticating with Opet CRM SOAP service
+
+Fixed Configuration
+
+SettingValue
+
+
+Port
+
+8083
+
+CRM URL
+
+https://opetweb.condatat r. com:444/Opet/CrnServ1ce/T1cketServ1ce.svc
+
+
+SSL
+Verification
+
+
+
+Disabled ( rej ectUnautho r1zed: false )
+
+Running the Server
+
+expo rtCRH_USERNANE="4meEntegrasyonKu11an1c 1s1" expo rtCRN_PASS¥I0RD="<actua1_password»"
+node opet. j s
+
+
+The server starts on port 8083 and logs:
+
+Every incoming webhook (raw body, content-type)
+The ticket number and status being sent to CRM
+The CRM response (success/failure + message)
+Full SOAP response body on failure for debugging
+
+
+Opet CRM-Side Requirements
+
+WCF Service Endpoint
+The Opet CRM must expose the T1cketServ1ce. svc WCF service at:
+https://opetweb. condatat r. com: 444/0pet/C rnServ1ce/T1cketServ1ce. svc
+
+Required SOAP Operation
+The service must implement the Update4neT1cket operation under the
+IC roT1cketbcfServ1ce  contract with namespace  http://tenpur1. o rg/  .
+
+Expected Input
+The operation must accept:
+
+userName (string) - Integration user credentials
+password (string) - Integration user credentials
+I 1cketNuober (string) - The Opet CRM ticket identifier
+status (string) - One of the three Turkish status values
+descr1pt 1on (string) - Free text (note content from Xurrent)
+
+Expected Response
+The response must include:
+
+Flag (boolean) - I rue if the update was successful
+Nessage (string) - Error/status message
+
+Status Values the CRM Must Handle
+
+Value
+When Sent
+Expected CRM Action
+Cevaplanols Olarak Kaydet
+
+Xurrent request completed
+Mark Opet ticket as answered/resolved
+
+ustyontend1roe
+Xurrent request waiting for customer
+Escalate the Opet ticket upward
+Devan Ed1yo r
+Agent added a public note
+Mark Opet ticket as in progress
+
+Network Requirements
+The middleware server must be able to reach opetweb. condatatr. con on port 444 via HTTPS
+Xurrent must be able to reach the middleware server on port 8083 (or its reverse proxy)
+
+
+Summary
+
+Aspect
+Detail
+Direction
+One-way: Xurrent -> Middleware -> Opet CRM
+
+Protocol chain
+Xurrent (JSON webhook) -> Middleware (Node.js) -> Opet CRM (SOAP/WCF)
+Trigger for creation
+
+Opet creates requests in Xurrent as person 1044
+Linking field
+sou rcelD (extracted from subject after / )
+
+Events sent to Opet
+Status change (completed, WFC) and public notes by agents
+
+Statuses sent
+Turkish: "Cevaplanmis Olarak Kaydet", "ust yonlendirme yap", "Devam Ediyor"
+SOAP operation
+Update4neT1cket on IC rmT1cket¥lcfServ1ce
+Loop prevention
+Requester ID check (1 044) + note author exclusion
+Middleware port
+8083
+CRM port
+444 (HTTPS)

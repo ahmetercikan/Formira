@@ -1,0 +1,112 @@
+<%- include('partials/head', { title: 'Sistem Logları | Formira' }) %>
+<body class="antialiased">
+  <div class="admin-shell">
+    <%- include('partials/sidebar', { active: 'logs', tenant: typeof tenant !== 'undefined' ? tenant : null, tenantScoped: false }) %>
+    <main class="admin-main">
+      <%- include('partials/topbar', { tenant: typeof tenant !== 'undefined' ? tenant : null, searchPlaceholder: 'Loglarda ara...' }) %>
+      <div class="admin-content">
+        <div class="space-y-5">
+          <div class="page-head">
+            <div>
+              <h1>Sistem Kayıtları</h1>
+              <p>Tüm payload gönderimlerini, hata izlerini ve manuel işlemleri merkezi olarak izleyin.</p>
+            </div>
+          </div>
+
+          <div class="card p-6 border-l-4 border-l-indigo-500">
+            <h2 class="text-sm font-semibold text-slate-900 mb-2 flex items-center gap-2">
+              <i data-lucide="info" class="w-4 h-4 text-indigo-600"></i> Denetim Günlüğü
+            </h2>
+            <p class="text-slate-500 text-sm leading-relaxed">
+              Tüm payload gönderimleri, otomatik senkronizasyonlar, çalışma zamanı hataları ve
+              manuel işlemlerin kaydını içerir.
+            </p>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div class="px-6 py-5 border-b border-slate-100 bg-slate-50/70 flex gap-4 justify-between items-center">
+              <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="activity" class="w-4 h-4 text-indigo-600"></i> Canlı Akış
+              </h3>
+              <button class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300 text-sm font-medium transition-colors" onclick="location.reload()">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Yenile
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead>
+                  <tr>
+                    <th class="table-header w-16 text-center">Yön</th>
+                    <th class="table-header">Olay</th>
+                    <th class="table-header">Sonuç</th>
+                    <th class="table-header text-right">Zaman</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <% if (logs && logs.length > 0) { %>
+                    <% logs.forEach(log => { %>
+                      <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="table-cell text-center">
+                          <% if(log.direction === 'jira_to_xument') { %>
+                            <div class="mx-auto w-8 h-8 border border-emerald-200 bg-emerald-50 rounded-xl flex items-center justify-center">
+                              <i data-lucide="chevron-right" class="w-4 h-4 text-emerald-600"></i>
+                            </div>
+                          <% } else if (log.direction === 'xument_to_jira') { %>
+                            <div class="mx-auto w-8 h-8 border border-blue-200 bg-blue-50 rounded-xl flex items-center justify-center">
+                              <i data-lucide="chevron-left" class="w-4 h-4 text-blue-600"></i>
+                            </div>
+                          <% } else { %>
+                            <div class="mx-auto w-8 h-8 border border-slate-200 bg-slate-100 rounded-xl flex items-center justify-center">
+                              <i data-lucide="arrow-left-right" class="w-4 h-4 text-slate-500"></i>
+                            </div>
+                          <% } %>
+                        </td>
+                        <td class="table-cell">
+                          <div class="font-semibold text-sm text-slate-900"><%= log.event_type %></div>
+                          <div class="text-xs text-slate-400 mt-1"><%= log.direction || 'Dahili' %></div>
+                        </td>
+                        <td class="table-cell">
+                          <% if(log.status === 'success' || log.status === 'ok') { %>
+                            <span class="status-badge status-badge--online">
+                              <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Başarılı
+                            </span>
+                          <% } else if(log.status === 'pending') { %>
+                            <span class="status-badge status-badge--warning">
+                              <span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> İşlemde
+                            </span>
+                          <% } else { %>
+                            <span class="status-badge status-badge--error">
+                              <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> <%= log.status %>
+                            </span>
+                          <% } %>
+                        </td>
+                        <td class="table-cell text-right text-xs text-slate-500">
+                          <%= new Date(log.created_at).toLocaleString('tr-TR') %>
+                        </td>
+                      </tr>
+                    <% }); %>
+                  <% } else { %>
+                    <tr>
+                      <td colspan="4" class="py-16 text-center">
+                        <div class="flex flex-col items-center justify-center gap-3 text-slate-400">
+                          <i data-lucide="search-x" class="w-8 h-8 opacity-50"></i>
+                          <p class="text-sm font-medium">Henüz log kaydı yok.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  <% } %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

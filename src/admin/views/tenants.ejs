@@ -1,0 +1,293 @@
+<%- include('partials/head', { title: 'Tenant Yönetimi | Formira' }) %>
+<body class="antialiased">
+  <div class="admin-shell">
+    <%- include('partials/sidebar', { active: 'tenants', tenant: null, tenantScoped: false }) %>
+    <main class="admin-main">
+      <%- include('partials/topbar', { tenant: null, searchPlaceholder: 'Tenant ara...' }) %>
+      <div class="admin-content">
+        <div class="space-y-6">
+          <div class="page-head">
+            <div>
+              <h1>Tenant Yönetimi</h1>
+              <p>Tenant kayıtlarını oluşturun, düzenleyin ve entegrasyon durumlarını tek ekrandan yönetin.</p>
+            </div>
+            <div class="page-head__actions">
+              <a href="/logout" class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors">
+                <i data-lucide="log-out" class="w-4 h-4"></i> Çıkış
+              </a>
+            </div>
+          </div>
+
+          <div id="message" class="hidden"></div>
+
+          <div class="card overflow-hidden">
+            <div class="px-6 py-5 border-b border-slate-100 bg-slate-50/70">
+              <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-600"></i> Yeni Tenant Ekle
+              </h2>
+              <p class="text-sm text-slate-500 mt-1">Yeni bir tenant workspace'i oluşturun.</p>
+            </div>
+
+            <div class="p-6">
+              <form id="createTenantForm" class="grid grid-cols-1 xl:grid-cols-[1fr_1fr_auto] gap-4 items-end">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-2">Şirket Adı <span class="text-rose-500">*</span></label>
+                  <input type="text" name="name" class="input-field" placeholder="Örn. Acme Corporation" required>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-2">Slug <span class="text-rose-500">*</span></label>
+                  <input type="text" name="slug" class="input-field font-mono text-sm" placeholder="Örn. acme" required>
+                </div>
+                <button type="submit" class="w-full xl:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 rounded-2xl text-sm transition-colors whitespace-nowrap flex items-center justify-center gap-2 shadow-sm">
+                  <i data-lucide="plus" class="w-4 h-4"></i> Oluştur
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-slate-900 flex items-center gap-2">
+              Aktif Tenant'lar
+              <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 py-1 px-3 rounded-full text-xs font-semibold">
+                <%= tenants.length %>
+              </span>
+            </h2>
+          </div>
+
+          <% if (tenants && tenants.length > 0) { %>
+            <div class="card overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full">
+                  <thead>
+                    <tr>
+                      <th class="table-header">Ad</th>
+                      <th class="table-header">Slug</th>
+                      <th class="table-header">Durum</th>
+                      <th class="table-header">Jira Link</th>
+                      <th class="table-header">4me Link</th>
+                      <th class="table-header">Oluşturulma</th>
+                      <th class="table-header text-right">İşlemler</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    <% tenants.forEach(tenant => { %>
+                      <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="table-cell">
+                          <div class="flex items-center gap-3">
+                            <span class="w-10 h-10 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0">
+                              <%= tenant.name.substring(0,2).toUpperCase() %>
+                            </span>
+                            <span class="font-semibold text-sm text-slate-900"><%= tenant.name %></span>
+                          </div>
+                        </td>
+                        <td class="table-cell">
+                          <span class="font-mono text-xs text-indigo-600 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-lg"><%= tenant.slug %></span>
+                        </td>
+                        <td class="table-cell">
+                          <% if (tenant.status === 'active') { %>
+                            <span class="status-badge status-badge--online">
+                              <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Aktif
+                            </span>
+                          <% } else { %>
+                            <span class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200 px-3 py-2 rounded-full">
+                              <span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span> Pasif
+                            </span>
+                          <% } %>
+                        </td>
+                        <td class="table-cell">
+                          <% if (tenant.jira_host) { %>
+                            <div class="flex items-center gap-2 text-xs font-medium text-emerald-600">
+                              <i data-lucide="check-circle-2" class="w-4 h-4"></i> Hazır
+                            </div>
+                          <% } else { %>
+                            <div class="flex items-center gap-2 text-xs font-medium text-slate-400">
+                              <i data-lucide="minus-circle" class="w-4 h-4"></i> Bekliyor
+                            </div>
+                          <% } %>
+                        </td>
+                        <td class="table-cell">
+                          <% if (tenant.xurrent_account_id) { %>
+                            <div class="flex items-center gap-2 text-xs font-medium text-emerald-600">
+                              <i data-lucide="check-circle-2" class="w-4 h-4"></i> Hazır
+                            </div>
+                          <% } else { %>
+                            <div class="flex items-center gap-2 text-xs font-medium text-slate-400">
+                              <i data-lucide="minus-circle" class="w-4 h-4"></i> Bekliyor
+                            </div>
+                          <% } %>
+                        </td>
+                        <td class="table-cell text-xs text-slate-500">
+                          <%= new Date(tenant.created_at).toLocaleDateString('tr-TR') %>
+                        </td>
+                        <td class="table-cell text-right">
+                          <div class="flex items-center justify-end gap-2 flex-wrap">
+                            <button onclick="openEditModal('<%= tenant.id %>', '<%= tenant.name %>', '<%= tenant.slug %>')"
+                              class="inline-flex items-center px-3.5 py-2 rounded-2xl text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all">
+                              Düzenle
+                            </button>
+                            <a href="/settings/<%= tenant.id %>"
+                              class="inline-flex items-center px-3.5 py-2 rounded-2xl text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all">
+                              Ayarlar
+                            </a>
+                            <a href="/sync-links/<%= tenant.id %>"
+                              class="inline-flex items-center px-3.5 py-2 rounded-2xl text-xs font-medium text-indigo-600 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition-all">
+                              Linkler
+                            </a>
+                            <button onclick="deleteTenant('<%= tenant.id %>', '<%= tenant.name %>')"
+                              class="inline-flex items-center px-3.5 py-2 rounded-2xl text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-all">
+                              Sil
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          <% } else { %>
+            <div class="card border-dashed p-14 flex flex-col items-center justify-center text-center">
+              <div class="w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center mb-4">
+                <i data-lucide="database" class="w-6 h-6 text-slate-400"></i>
+              </div>
+              <div class="text-sm font-medium text-slate-500 mb-4">Henüz tenant yok</div>
+              <button class="px-5 py-3 bg-indigo-600 text-white text-sm font-semibold rounded-2xl hover:bg-indigo-700 transition-colors">
+                Yeni Tenant Ekle
+              </button>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="editModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none;">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeEditModal()"></div>
+    <div class="modal-content relative z-10 w-full max-w-md rounded-[28px] bg-white border border-slate-200 shadow-xl">
+      <div class="flex items-center justify-between p-5 border-b border-slate-100">
+        <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+          <i data-lucide="edit-3" class="w-4 h-4 text-indigo-600"></i> Tenant Düzenle
+        </h2>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6">
+        <form id="editTenantForm" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Şirket Adı <span class="text-rose-500">*</span></label>
+            <input type="text" id="editName" name="name" class="input-field" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Slug <span class="text-rose-500">*</span></label>
+            <input type="text" id="editSlug" name="slug" class="input-field font-mono text-sm" required>
+          </div>
+
+          <div class="pt-2 flex justify-end gap-3">
+            <button type="button" onclick="closeEditModal()"
+              class="px-5 py-3 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition-colors">
+              İptal
+            </button>
+            <button type="submit"
+              class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors shadow-sm">
+              Kaydet
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    function showMsg(message, isError = false) {
+      const msgEl = document.getElementById('message');
+      msgEl.classList.remove('hidden');
+      const bg = isError ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700';
+      const icon = isError ? 'alert-circle' : 'check-circle-2';
+      msgEl.className = `flex items-center gap-3 px-4 py-3 rounded-2xl border ${bg} text-sm font-medium mb-2`;
+      msgEl.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i> ${message}`;
+      lucide.createIcons();
+    }
+
+    document.getElementById('createTenantForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      try {
+        const response = await fetch('/api/tenants', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(formData))
+        });
+        const result = await response.json();
+        if (response.ok) {
+          showMsg(`Tenant başarıyla oluşturuldu. Yenileniyor...`, false);
+          setTimeout(() => window.location.reload(), 1500);
+        } else {
+          showMsg(`Hata: ${result.error || "Bilinmeyen hata"}`, true);
+        }
+      } catch (error) {
+        showMsg(`Bağlantı hatası: ${error.message}`, true);
+      }
+    });
+
+    function deleteTenant(tenantId, tenantName) {
+      if (confirm(`"${tenantName}" silinecek. Emin misiniz?`)) {
+        fetch(`/api/tenants/${tenantId}`, { method: 'DELETE' })
+          .then(res => res.json())
+          .then(data => {
+            if (data.success) window.location.reload();
+            else alert('Hata: ' + (data.error || 'Bilinmeyen hata'));
+          })
+          .catch(err => alert('Hata: ' + err.message));
+      }
+    }
+
+    let currentTenantId = null;
+
+    function openEditModal(tenantId, tenantName, tenantSlug) {
+      currentTenantId = tenantId;
+      document.getElementById('editName').value = tenantName;
+      document.getElementById('editSlug').value = tenantSlug;
+      document.getElementById('editModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('editModal').classList.add('active'), 10);
+    }
+
+    function closeEditModal() {
+      const modal = document.getElementById('editModal');
+      modal.classList.remove('active');
+      setTimeout(() => modal.style.display = 'none', 200);
+      currentTenantId = null;
+      document.getElementById('editTenantForm').reset();
+    }
+
+    document.getElementById('editTenantForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentTenantId) return;
+      const formData = new FormData(e.target);
+      try {
+        const response = await fetch(`/api/tenants/${currentTenantId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(formData))
+        });
+        if (response.ok) window.location.reload();
+        else {
+          const result = await response.json();
+          alert(`Hata: ${result.error || "Bilinmeyen hata"}`);
+        }
+      } catch (error) {
+        alert(`Hata: ${error.message}`);
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && document.getElementById('editModal').classList.contains('active')) {
+        closeEditModal();
+      }
+    });
+  </script>
+</body>
+</html>

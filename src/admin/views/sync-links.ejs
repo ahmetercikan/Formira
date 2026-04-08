@@ -1,0 +1,122 @@
+<%- include('partials/head', { title: 'Senkronizasyon Kayıtları | Formira' }) %>
+<body class="antialiased">
+  <div class="admin-shell">
+    <%- include('partials/sidebar', { active: 'logs', tenant, tenantScoped: true }) %>
+    <main class="admin-main">
+      <%- include('partials/topbar', { tenant, searchPlaceholder: 'Senkronizasyon kayıtlarında ara...' }) %>
+      <div class="admin-content">
+        <div class="space-y-5">
+          <div class="page-head">
+            <div>
+              <h1>Senkronizasyon Kayıtları</h1>
+              <p>Jira ile 4me arasındaki kayıt eşleşmelerini ve son senkronizasyon durumlarını izleyin.</p>
+            </div>
+            <div class="page-head__actions">
+              <a href="/tenants" class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors">
+                <i data-lucide="corner-up-left" class="w-4 h-4"></i> Geri
+              </a>
+            </div>
+          </div>
+
+          <div class="card p-6 border-l-4 border-l-indigo-500">
+            <h2 class="text-sm font-semibold text-slate-900 mb-2 flex items-center gap-2">
+              <i data-lucide="bar-chart-2" class="w-4 h-4 text-indigo-600"></i> İstatistikler
+            </h2>
+            <p class="text-slate-500 text-sm leading-relaxed">
+              Atlassian Jira ile 4me arasındaki senkronizasyon kayıtlarını görüntüleyin.
+              Her senkronize edilen nesne durumu aşağıda listelenmektedir.
+            </p>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div class="px-6 py-5 border-b border-slate-100 bg-slate-50/70 flex justify-between items-center">
+              <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="database" class="w-4 h-4 text-indigo-600"></i> Senkronizasyon Geçmişi
+              </h3>
+              <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1 rounded-full text-xs font-semibold">
+                <%= links ? links.length : 0 %> kayıt
+              </span>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left">
+                <thead>
+                  <tr>
+                    <th class="table-header">Jira</th>
+                    <th class="table-header w-10 text-center"></th>
+                    <th class="table-header">4me</th>
+                    <th class="table-header">Durum</th>
+                    <th class="table-header text-right">Son Güncelleme</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <% if (links && links.length > 0) { %>
+                    <% links.forEach(link => { %>
+                      <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="table-cell">
+                          <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-2xl border border-blue-200 bg-blue-50 flex items-center justify-center shrink-0">
+                              <i data-lucide="external-link" class="w-4 h-4 text-blue-600"></i>
+                            </div>
+                            <span class="font-mono text-sm font-semibold text-blue-700"><%= link.jira_issue_key %></span>
+                          </div>
+                        </td>
+                        <td class="table-cell text-center">
+                          <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 mx-auto"></i>
+                        </td>
+                        <td class="table-cell">
+                          <% if(link.xument_id) { %>
+                            <div class="flex items-center gap-3">
+                              <div class="w-10 h-10 rounded-2xl border border-emerald-200 bg-emerald-50 flex items-center justify-center shrink-0">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                              </div>
+                              <span class="font-mono text-sm font-semibold text-emerald-700"><%= link.xument_id %></span>
+                            </div>
+                          <% } else { %>
+                            <span class="text-xs text-slate-400 font-medium">Eksik</span>
+                          <% } %>
+                        </td>
+                        <td class="table-cell">
+                          <% if(link.sync_status === 'success' || link.sync_status === 'synced') { %>
+                            <span class="status-badge status-badge--online">
+                              <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Eşitlendi
+                            </span>
+                          <% } else if(link.sync_status === 'pending') { %>
+                            <span class="status-badge status-badge--warning">
+                              <span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span> İşlemde
+                            </span>
+                          <% } else { %>
+                            <span class="status-badge status-badge--error">
+                              <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> Hata
+                            </span>
+                          <% } %>
+                        </td>
+                        <td class="table-cell text-right text-xs text-slate-500">
+                          <%= link.last_sync_at ? new Date(link.last_sync_at).toLocaleString('tr-TR') : 'N/A' %>
+                        </td>
+                      </tr>
+                    <% }); %>
+                  <% } else { %>
+                    <tr>
+                      <td colspan="5" class="py-16 text-center">
+                        <div class="flex flex-col items-center justify-center gap-3 text-slate-400">
+                          <i data-lucide="link-2-off" class="w-8 h-8 opacity-50"></i>
+                          <p class="text-sm font-medium">Henüz kayıt yok.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  <% } %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

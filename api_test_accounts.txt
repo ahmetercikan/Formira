@@ -1,0 +1,8 @@
+FAIL [selfservice-it] -> HTTP 401 {"message":"Unauthorized"}
+FAIL [dgpays] -> HTTP 400 {"message":"Invalid X-4me-Account header"}
+FAIL [DGPAYS] -> HTTP 400 {"message":"Invalid X-4me-Account header"}
+FAIL [selfservice_it] -> HTTP 400 {"message":"Invalid X-4me-Account header"}
+FAIL [dgpays-it] -> HTTP 400 {"message":"Invalid X-4me-Account header"}
+FAIL [DGPAYS-IT] -> HTTP 400 {"message":"Invalid X-4me-Account header"}
+FAIL [amel] -> HTTP 400 {"message":"Invalid X-4me-Account header"}
+FAIL [4me] -> HTTP 400 {"message":"Invalid X-4me-Account header"}

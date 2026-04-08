@@ -1,0 +1,39 @@
+<%- include('partials/head', { title: '404 | Formira' }) %>
+</head>
+<body class="antialiased">
+  <div class="admin-shell">
+    <%- include('partials/sidebar', { active: '', tenantScoped: false }) %>
+    <main class="admin-main">
+      <%- include('partials/topbar', { searchPlaceholder: 'Ara...' }) %>
+      <div class="admin-content">
+        <div class="min-h-[70vh] flex items-center justify-center">
+          <div class="card max-w-xl w-full p-10 text-center border-l-4 border-l-rose-500">
+            <div class="w-20 h-20 rounded-[28px] bg-rose-50 border border-rose-200 flex items-center justify-center mx-auto mb-6">
+              <i data-lucide="unlink-2" class="w-9 h-9 text-rose-500"></i>
+            </div>
+
+            <div class="space-y-3">
+              <div class="text-6xl font-bold text-slate-900 tracking-tight">404</div>
+              <h1 class="text-2xl font-semibold text-slate-900">Sayfa bulunamadı</h1>
+              <p class="text-slate-500 text-sm leading-relaxed max-w-md mx-auto">
+                Ulaşmaya çalıştığınız sayfa mevcut değil. Taşınmış, silinmiş ya da adres hatalı olabilir.
+              </p>
+            </div>
+
+            <div class="mt-8 flex items-center justify-center gap-3">
+              <a href="/" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">
+                <i data-lucide="home" class="w-4 h-4"></i>
+                Dashboard'a Dön
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

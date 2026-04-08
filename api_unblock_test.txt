@@ -1,0 +1,2 @@
+FAIL [https://api-test.4metest.dgpays.com/v1/me | PAT2] -> HTTP 401 {"message":"Unauthorized"}
+FAIL [https://api.4metest.dgpays.com/v1/me | PAT2] -> HTTP 503 "<html><body><b>Http/1.1 Service Unavailable</b></body> </html>"

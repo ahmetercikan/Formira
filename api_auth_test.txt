@@ -1,0 +1,4 @@
+FAIL [Bearer] -> HTTP 401 {"message":"Unauthorized"}
+FAIL [Token] -> HTTP 401 {"message":"Unauthorized"}
+FAIL [Basic (token:x)] -> HTTP 401 {"message":"Unauthorized"}
+FAIL [Basic (token:)] -> HTTP 401 {"message":"Unauthorized"}

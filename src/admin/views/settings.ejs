@@ -1,0 +1,410 @@
+<%- include('partials/head', { title: 'Entegrasyonlar | Formira' }) %>
+<style>
+  .tab-content { display: none; }
+  .tab-content.active { display: block; animation: fadeIn 0.2s ease; }
+  .tab-btn {
+    padding: 0.7rem 1rem; font-size: 0.8125rem; font-weight: 600;
+    border: 1px solid transparent; transition: all 0.2s;
+    color: #64748b; background: transparent; cursor: pointer; border-radius: 0.9rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .tab-btn:hover { color: #0f172a; background: #f1f5f9; }
+  .tab-btn.active { background: #eef0ff; border-color: #c7d2fe; color: #4b4dd3; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body class="antialiased">
+  <div class="admin-shell">
+    <%- include('partials/sidebar', { active: 'integrations', tenant, tenantScoped: true }) %>
+    <main class="admin-main">
+      <%- include('partials/topbar', { tenant, searchPlaceholder: 'Entegrasyon ayarlarında ara...' }) %>
+      <div class="admin-content">
+        <div class="space-y-6">
+          <div class="page-head">
+            <div>
+              <h1>Entegrasyonlar</h1>
+              <p>Tenant için mimari, bağlantılar ve webhook yapılandırmalarını yönetin.</p>
+            </div>
+            <div class="page-head__actions">
+              <a href="/tenants" class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors">
+                <i data-lucide="corner-up-left" class="w-4 h-4"></i> Geri
+              </a>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl inline-flex">
+            <button class="tab-btn active" onclick="switchTab(this, 'integration-info')">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i> Mimari
+            </button>
+            <button class="tab-btn" onclick="switchTab(this, 'integration-target')">
+              <i data-lucide="target" class="w-3.5 h-3.5"></i> 4me Hedef
+            </button>
+            <button class="tab-btn" onclick="switchTab(this, 'integration-source')">
+              <i data-lucide="git-branch" class="w-3.5 h-3.5"></i> Kaynak Jira
+            </button>
+            <button class="tab-btn" onclick="switchTab(this, 'integration-webhooks')">
+              <i data-lucide="webhook" class="w-3.5 h-3.5"></i> Webhooks
+            </button>
+          </div>
+
+          <div id="integration-info" class="tab-content active space-y-6">
+            <div class="card p-6 border-l-4 border-l-indigo-500">
+              <h2 class="text-sm font-semibold text-slate-900 mb-2 flex items-center gap-2">
+                <i data-lucide="info" class="w-4 h-4 text-indigo-600"></i> Sistem Topolojisi
+              </h2>
+              <p class="text-slate-500 text-sm leading-relaxed mb-6">
+                Platform, Atlassian Jira, 4me (Xurrent) ve özel CRM düğümleri arasında REST API ve asenkron event loop
+                kullanarak kayıtları güvenli şekilde senkronize eder.
+              </p>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200 hover:border-indigo-300 transition-colors">
+                  <div class="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center mb-4">
+                    <i data-lucide="network" class="w-4 h-4 text-indigo-600"></i>
+                  </div>
+                  <h3 class="text-slate-900 font-semibold text-sm mb-2">API Katmanı</h3>
+                  <p class="text-xs text-slate-500 leading-relaxed">Güvenli şifreli giriş/çıkış sınırları.</p>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200 hover:border-emerald-300 transition-colors">
+                  <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-4">
+                    <i data-lucide="git-branch" class="w-4 h-4 text-emerald-600"></i>
+                  </div>
+                  <h3 class="text-slate-900 font-semibold text-sm mb-2">Eşleştirme Motoru</h3>
+                  <p class="text-xs text-slate-500 leading-relaxed">Gerçek zamanlı şema çevirici.</p>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200 hover:border-blue-300 transition-colors">
+                  <div class="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center mb-4">
+                    <i data-lucide="refresh-ccw" class="w-4 h-4 text-blue-600"></i>
+                  </div>
+                  <h3 class="text-slate-900 font-semibold text-sm mb-2">Senkronizasyon</h3>
+                  <p class="text-xs text-slate-500 leading-relaxed">Durum eşliği sağlayan asenkron döngü.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="integration-target" class="tab-content space-y-6">
+            <div class="card p-6 lg:p-8">
+              <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
+                <div>
+                  <h2 class="text-sm font-semibold text-slate-900">Hedef: 4me</h2>
+                  <p class="text-xs text-slate-500 mt-1">Uzak hub için endpoint bağlantısını yetkilendirin.</p>
+                </div>
+                <div class="w-10 h-10 border border-emerald-200 bg-emerald-50 rounded-xl flex items-center justify-center">
+                  <img src="https://simpleicons.org/icons/4me.svg" class="w-5 h-5 opacity-60" alt="4me">
+                </div>
+              </div>
+
+              <form method="POST" action="/api/tenants/<%= tenant.id %>/xurrent-config" id="xurrentForm" class="space-y-5">
+                <% if (tenant && tenant.xurrent_account_id) { %>
+                  <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center gap-2">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i> 4me bağlantısı yetkilendirildi
+                  </div>
+                <% } %>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Account ID <span class="text-rose-500">*</span></label>
+                    <input type="text" name="xurrent_account_id" class="input-field" placeholder="Örn. dgpays-it"
+                      value="<%= tenant && tenant.xurrent_account_id ? tenant.xurrent_account_id : '' %>" required>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">API Endpoint URL <span class="text-rose-500">*</span></label>
+                    <input type="url" name="xurrent_api_endpoint" class="input-field"
+                      value="<%= tenant && tenant.xurrent_api_endpoint ? tenant.xurrent_api_endpoint : 'https://api.xurrent.com' %>" required>
+                  </div>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 p-5 rounded-2xl">
+                  <label class="block text-xs font-semibold text-amber-700 mb-1.5 flex items-center gap-1.5">
+                    <i data-lucide="key" class="w-3.5 h-3.5"></i> API Private Token <span class="text-rose-500">*</span>
+                  </label>
+                  <input type="password" name="xurrent_api_key" class="input-field border-amber-200 bg-white"
+                    placeholder="••••••••••••••••"
+                    value="<%= tenant && tenant.xurrent_api_key_encrypted ? tenant.xurrent_api_key_encrypted.substring(0, 8) + '...' : '' %>" required>
+                </div>
+
+                <div class="flex items-center gap-3 pt-2">
+                  <button type="submit" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">
+                    <i data-lucide="save" class="w-4 h-4"></i> Kaydet
+                  </button>
+                  <button type="button" onclick="testXurrentConnection('<%= tenant.id %>', this)"
+                    class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300 text-sm font-medium transition-colors">
+                    <i data-lucide="plug" class="w-4 h-4"></i> Bağlantı Testi
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div id="integration-source" class="tab-content space-y-6">
+            <div class="card p-6 lg:p-8">
+              <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
+                <div>
+                  <h2 class="text-sm font-semibold text-slate-900">Kaynak: Jira</h2>
+                  <p class="text-xs text-slate-500 mt-1">Atlassian workspace bağlantısını yetkilendirin.</p>
+                </div>
+                <div class="w-10 h-10 border border-blue-200 bg-blue-50 rounded-xl flex items-center justify-center">
+                  <img src="https://simpleicons.org/icons/jira.svg" class="w-5 h-5 opacity-60" alt="Jira">
+                </div>
+              </div>
+
+              <form method="POST" action="/api/tenants/<%= tenant.id %>/jira-config" id="jiraForm" class="space-y-5">
+                <% if (tenant && tenant.jira_host) { %>
+                  <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center gap-2">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i> Jira bağlantısı yetkilendirildi
+                  </div>
+                <% } %>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Host URL <span class="text-rose-500">*</span></label>
+                    <input type="url" name="jira_host" class="input-field" placeholder="https://namespace.atlassian.net"
+                      value="<%= tenant && tenant.jira_host ? tenant.jira_host : '' %>" required>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Proje Anahtarı <span class="text-rose-500">*</span></label>
+                    <input type="text" name="jira_project_key" class="input-field" placeholder="MYPROJ"
+                      value="<%= tenant && tenant.jira_project_key ? tenant.jira_project_key : '' %>" required>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Service E-mail <span class="text-rose-500">*</span></label>
+                    <input type="email" name="jira_email" class="input-field" placeholder="bot@ornek.com"
+                      value="<%= tenant && tenant.jira_email ? tenant.jira_email : '' %>" required>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-amber-700 mb-1.5 flex items-center gap-1.5">
+                      <i data-lucide="key" class="w-3.5 h-3.5"></i> Auth Token <span class="text-rose-500">*</span>
+                    </label>
+                    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                      <input type="password" name="jira_api_token" class="input-field bg-white border-amber-200"
+                        placeholder="••••••••••••••••"
+                        value="<%= tenant && tenant.jira_api_token_encrypted ? tenant.jira_api_token_encrypted.substring(0, 8) + '...' : '' %>" required>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-3 pt-2">
+                  <button type="submit" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">
+                    <i data-lucide="save" class="w-4 h-4"></i> Kaydet
+                  </button>
+                  <button type="button" onclick="testJiraConnection('<%= tenant.id %>', this)"
+                    class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300 text-sm font-medium transition-colors">
+                    <i data-lucide="plug" class="w-4 h-4"></i> Bağlantı Testi
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card p-6 lg:p-8">
+              <h2 class="text-sm font-semibold text-slate-900 mb-6 pb-4 border-b border-slate-100">
+                Generic Kaynak / Özel Uygulama
+              </h2>
+              <form method="POST" action="/api/tenants/<%= tenant.id %>/custom-app-config" id="customappForm" class="space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Uygulama Adı</label>
+                    <input type="text" name="custom_app_name" class="input-field" placeholder="Örn. ERP_1"
+                      value="<%= tenant && tenant.custom_app_name ? tenant.custom_app_name : '' %>" required>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Endpoint URL</label>
+                    <input type="url" name="custom_app_endpoint" class="input-field" placeholder="https://"
+                      value="<%= tenant && tenant.custom_app_endpoint ? tenant.custom_app_endpoint : '' %>" required>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Client ID / Kullanıcı Adı</label>
+                    <input type="text" name="custom_app_username" class="input-field"
+                      value="<%= tenant && tenant.custom_app_username ? tenant.custom_app_username : '' %>" required>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-amber-700 mb-1.5 flex items-center gap-1.5">
+                      <i data-lucide="key" class="w-3.5 h-3.5"></i> Client Secret
+                    </label>
+                    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                      <input type="password" name="custom_app_password" class="input-field bg-white border-amber-200"
+                        placeholder="••••••••••••••••"
+                        value="<%= tenant && tenant.custom_app_password_encrypted ? '********' : '' %>" required>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-3 pt-2">
+                  <button type="submit" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shadow-sm">
+                    <i data-lucide="save" class="w-4 h-4"></i> Kaydet
+                  </button>
+                  <button type="button" onclick="testCustomAppConnection('<%= tenant.id %>', this)"
+                    class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300 text-sm font-medium transition-colors">
+                    <i data-lucide="plug" class="w-4 h-4"></i> Bağlantı Testi
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div id="integration-webhooks" class="tab-content space-y-6">
+            <div class="card p-6 lg:p-8">
+              <h2 class="text-sm font-semibold text-slate-900 mb-2">Gelen Webhook Dinleyicileri</h2>
+              <p class="text-xs text-slate-500 mb-6 pb-4 border-b border-slate-100">
+                Bu endpoint'leri harici kaynaklara bağlayın.
+              </p>
+
+              <div class="space-y-4 bg-slate-50 p-5 rounded-2xl border border-slate-200 mb-8">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jira Receiver Endpoint</label>
+                  <div class="flex gap-2">
+                    <input type="text" readonly id="jiraWebhookUrl" class="input-field font-mono text-xs cursor-default bg-white"
+                      value="<%= jiraWebhookUrl %>">
+                    <button onclick="copyToClipboard('jiraWebhookUrl', this)"
+                      class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors shrink-0 text-xs font-medium">
+                      Kopyala
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">4me Receiver Endpoint</label>
+                  <div class="flex gap-2">
+                    <input type="text" readonly id="xurrentWebhookUrl" class="input-field font-mono text-xs cursor-default bg-white"
+                      value="<%= xurrentWebhookUrl %>">
+                    <button onclick="copyToClipboard('xurrentWebhookUrl', this)"
+                      class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors shrink-0 text-xs font-medium">
+                      Kopyala
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <h3 class="text-sm font-semibold text-slate-900 mb-4">Webhook Secret'ları</h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-semibold text-slate-500 mb-1">Jira Secret</p>
+                    <p class="text-sm text-slate-700 font-medium font-mono">
+                      <%= jiraSecretConfigured ? '••••••••••••••••••••' : 'Yapılandırılmamış' %>
+                    </p>
+                  </div>
+                  <% if (jiraSecretConfigured) { %>
+                    <button onclick="regenerateSecret('jira')"
+                      class="text-xs font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl hover:bg-amber-100 transition-colors">
+                      Yenile
+                    </button>
+                  <% } %>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-semibold text-slate-500 mb-1">4me Secret</p>
+                    <p class="text-sm text-slate-700 font-medium font-mono">
+                      <%= xurrentSecretConfigured ? '••••••••••••••••••••' : 'Yapılandırılmamış' %>
+                    </p>
+                  </div>
+                  <% if (xurrentSecretConfigured) { %>
+                    <button onclick="regenerateSecret('xurrent')"
+                      class="text-xs font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl hover:bg-amber-100 transition-colors">
+                      Yenile
+                    </button>
+                  <% } %>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    function switchTab(btnElement, targetId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(btn => { btn.className = "tab-btn"; });
+      document.getElementById(targetId).classList.add('active');
+      btnElement.className = "tab-btn active";
+    }
+
+    function copyToClipboard(elementId, btnElement) {
+      const input = document.getElementById(elementId);
+      navigator.clipboard.writeText(input.value).then(() => {
+        const originalHtml = btnElement.innerHTML;
+        btnElement.innerHTML = `<span class="text-emerald-600">Kopyalandı!</span>`;
+        setTimeout(() => { btnElement.innerHTML = originalHtml; }, 2000);
+      });
+    }
+
+    async function testXurrentConnection(tenantId, btn) {
+      const form = document.getElementById('xurrentForm');
+      btn.disabled = true;
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = `Yükleniyor...`;
+      try {
+        const payload = {
+          xurrent_account_id: form.xurrent_account_id.value,
+          xurrent_api_endpoint: form.xurrent_api_endpoint.value,
+          xurrent_api_key: form.xurrent_api_key.value
+        };
+        const response = await fetch(`/api/tenants/${tenantId}/test-xurrent`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        alert(result.success ? `Bağlantı başarılı: ${result.account_name}` : `Hata: ${result.error}`);
+      } catch (err) { alert(`Bağlantı hatası: ${err.message}`); }
+      finally { btn.disabled = false; btn.innerHTML = originalHtml; }
+    }
+
+    async function testJiraConnection(tenantId, btn) {
+      const form = document.getElementById('jiraForm');
+      btn.disabled = true;
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = `Yükleniyor...`;
+      try {
+        const payload = {
+          jira_host: form.jira_host.value, jira_project_key: form.jira_project_key.value,
+          jira_email: form.jira_email.value, jira_api_token: form.jira_api_token.value
+        };
+        const response = await fetch(`/api/tenants/${tenantId}/test-jira`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        alert(result.success ? `Bağlantı başarılı: ${result.user_name}` : `Hata: ${result.error}`);
+      } catch (err) { alert(`Bağlantı hatası: ${err.message}`); }
+      finally { btn.disabled = false; btn.innerHTML = originalHtml; }
+    }
+
+    async function testCustomAppConnection(tenantId, btn) {
+      const form = document.getElementById('customappForm');
+      btn.disabled = true;
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = `Yükleniyor...`;
+      try {
+        const payload = Object.fromEntries(new FormData(form));
+        const response = await fetch(`/api/tenants/${tenantId}/test-custom-app`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        alert(result.success ? `${result.message}` : `Hata: ${result.error}`);
+      } catch (err) { alert(`Bağlantı hatası: ${err.message}`); }
+      finally { btn.disabled = false; btn.innerHTML = originalHtml; }
+    }
+
+    async function regenerateSecret(system) {
+      if (!confirm(`${system.toUpperCase()} için secret yenilenecek, aktif abonelikler etkilenebilir. Emin misiniz?`)) return;
+      try {
+        const response = await fetch(`/api/tenants/<%= tenant.id %>/webhooks/${system}/regenerate-secret`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await response.json();
+        if (data.success) { alert('Secret yenilendi.'); location.reload(); }
+        else alert('Hata: ' + data.error);
+      } catch (error) { alert('Hata: ' + error.message); }
+    }
+  </script>
+</body>
+</html>

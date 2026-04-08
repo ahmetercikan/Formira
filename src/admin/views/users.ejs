@@ -1,0 +1,320 @@
+<%- include('partials/head', { title: 'Kullanıcı Yönetimi | Formira' }) %>
+<body class="antialiased">
+  <div class="admin-shell">
+    <%- include('partials/sidebar', { active: 'users', tenant: null, tenantScoped: false }) %>
+    <main class="admin-main">
+      <%- include('partials/topbar', { tenant: null, searchPlaceholder: 'Kullanıcılarda ara...' }) %>
+      <div class="admin-content">
+        <div class="space-y-6">
+          <div class="page-head">
+            <div>
+              <h1>Kullanıcı Yönetimi</h1>
+              <p>Tenant bazlı kullanıcıları oluşturun, rolleri yönetin ve erişim durumlarını izleyin.</p>
+            </div>
+            <div class="page-head__actions">
+              <a href="/logout" class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors">
+                <i data-lucide="log-out" class="w-4 h-4"></i> Çıkış
+              </a>
+            </div>
+          </div>
+
+          <div id="messages" class="fixed top-24 right-6 z-50 flex flex-col gap-2 w-80"></div>
+
+          <div class="card p-6">
+            <h3 class="text-base font-semibold text-slate-900 mb-4 flex items-center gap-2">
+              <i data-lucide="building-2" class="w-4 h-4 text-indigo-600"></i> Tenant Seçimi
+            </h3>
+            <div class="flex flex-wrap gap-3" id="tenantTabs">
+              <span class="text-sm text-slate-400 flex items-center gap-2">
+                <i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Tenant'lar yükleniyor...
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div class="xl:col-span-1">
+              <div class="card overflow-hidden" id="userFormContainer" style="display: none;">
+                <div class="px-6 py-5 border-b border-slate-100 bg-slate-50/70">
+                  <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="user-plus" class="w-4 h-4 text-indigo-600"></i> Yeni Kullanıcı
+                  </h3>
+                </div>
+
+                <div class="p-6">
+                  <form id="createUserForm" class="space-y-4">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-2">Email <span class="text-rose-500">*</span></label>
+                      <input type="email" name="email" class="input-field" placeholder="kullanici@ornek.com" required>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-2">Ad Soyad <span class="text-rose-500">*</span></label>
+                      <input type="text" name="name" class="input-field" placeholder="John Doe" required>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-2">Rol <span class="text-rose-500">*</span></label>
+                      <select name="role" class="input-field text-sm" required>
+                        <option value="user">Kullanıcı</option>
+                        <option value="admin">Yönetici</option>
+                        <option value="viewer">İzleyici</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-2">Şifre</label>
+                      <input type="password" name="password" class="input-field text-sm" placeholder="Otomatik oluşturulur">
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-3 rounded-2xl text-sm transition-colors flex items-center justify-center gap-2 shadow-sm mt-2">
+                      <i data-lucide="user-plus" class="w-4 h-4"></i> Kullanıcı Ekle
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <div class="xl:col-span-2">
+              <div class="card overflow-hidden" id="usersListContainer" style="display: none;">
+                <div class="px-6 py-5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                  <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4 text-indigo-600"></i> Kullanıcı Listesi
+                  </h3>
+                  <span class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1 rounded-full text-xs font-semibold" id="userCountBadge">
+                    0 Kullanıcı
+                  </span>
+                </div>
+
+                <div class="overflow-x-auto">
+                  <div id="usersTableContainer">
+                    <div class="p-12 text-center flex flex-col items-center justify-center text-slate-400">
+                      <i data-lucide="mouse-pointer-click" class="w-8 h-8 mb-3 opacity-50"></i>
+                      <p class="text-sm font-medium">Tenant seçin</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="editUserModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none;">
+    <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="closeEditModal()"></div>
+    <div class="modal-content relative z-10 w-full max-w-md rounded-[28px] bg-white border border-slate-200 shadow-xl">
+      <div class="flex items-center justify-between p-5 border-b border-slate-100">
+        <h2 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+          <i data-lucide="user-cog" class="w-4 h-4 text-indigo-600"></i> Kullanıcıyı Düzenle
+        </h2>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6">
+        <form id="editUserForm" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Ad Soyad <span class="text-rose-500">*</span></label>
+            <input type="text" id="editName" name="name" class="input-field" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Rol <span class="text-rose-500">*</span></label>
+            <select id="editRole" name="role" class="input-field text-sm" required>
+              <option value="admin">Yönetici</option>
+              <option value="user">Kullanıcı</option>
+              <option value="viewer">İzleyici</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Durum <span class="text-rose-500">*</span></label>
+            <select id="editStatus" name="status" class="input-field text-sm" required>
+              <option value="active">Aktif</option>
+              <option value="inactive">Pasif</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-amber-600 mb-2 flex items-center gap-1.5">
+              <i data-lucide="key" class="w-3.5 h-3.5"></i> Şifre Değiştir
+            </label>
+            <input type="password" id="editPassword" name="password" class="input-field text-sm" placeholder="Boş bırakın = değişmez">
+          </div>
+
+          <div class="pt-2 flex justify-end gap-3">
+            <button type="button" onclick="closeEditModal()"
+              class="px-5 py-3 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition-colors">
+              İptal
+            </button>
+            <button type="submit"
+              class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors shadow-sm">
+              Kaydet
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+    let currentTenantId = null;
+
+    function showMessage(msg, type) {
+      const container = document.getElementById('messages');
+      const div = document.createElement('div');
+      const isSuccess = type === 'success';
+      const style = isSuccess
+        ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+        : 'bg-rose-50 border border-rose-200 text-rose-700';
+      const icon = isSuccess ? 'check-circle-2' : 'alert-circle';
+      div.className = `flex items-center gap-3 px-4 py-3 rounded-2xl ${style} text-sm font-medium shadow-sm`;
+      div.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i> ${msg}`;
+      container.appendChild(div);
+      lucide.createIcons();
+      setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity 0.3s'; setTimeout(() => div.remove(), 300); }, 4000);
+    }
+
+    async function loadTenants() {
+      try {
+        const res = await fetch('/api/tenants');
+        const tenants = await res.json();
+        const tabs = document.getElementById('tenantTabs');
+        tabs.innerHTML = '';
+        tenants.forEach(t => {
+          const b = document.createElement('button');
+          b.className = 'inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors';
+          b.innerHTML = `<span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-600 text-[10px] font-bold flex items-center justify-center shrink-0">${t.name.substring(0, 2).toUpperCase()}</span> ${t.slug}`;
+          b.onclick = (e) => selectTenant(e.currentTarget, t.id);
+          tabs.appendChild(b);
+        });
+        lucide.createIcons();
+        if (tenants.length > 0) selectTenant(tabs.firstChild, tenants[0].id);
+      } catch (err) { showMessage('Hata: ' + err.message, 'error'); }
+    }
+
+    async function selectTenant(btnEl, tid) {
+      currentTenantId = tid;
+      document.querySelectorAll('#tenantTabs button').forEach(b => {
+        b.classList.remove('bg-indigo-50', 'text-indigo-700', 'border-indigo-200');
+        b.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+      });
+      btnEl.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+      btnEl.classList.add('bg-indigo-50', 'text-indigo-700', 'border-indigo-200');
+      document.getElementById('userFormContainer').style.display = 'block';
+      document.getElementById('usersListContainer').style.display = 'block';
+      await loadUsers();
+    }
+
+    async function loadUsers() {
+      if (!currentTenantId) return;
+      try {
+        const res = await fetch(`/api/tenants/${currentTenantId}/users`);
+        if (!res.ok) throw new Error('Fetch rejected');
+        const users = await res.json();
+
+        document.getElementById('userCountBadge').textContent = `${users.length} Kullanıcı`;
+
+        const c = document.getElementById('usersTableContainer');
+        if (users.length === 0) {
+          c.innerHTML = `<div class="p-14 text-center flex flex-col items-center justify-center text-slate-400"><i data-lucide="user-x" class="w-8 h-8 mb-3 opacity-50"></i><p class="text-sm font-medium">Bu tenantda kullanıcı yok.</p></div>`;
+          lucide.createIcons();
+          return;
+        }
+
+        let h = `<table class="w-full text-left"><thead><tr><th class="table-header">Kullanıcı</th><th class="table-header">Rol</th><th class="table-header">Durum</th><th class="table-header">Son Giriş</th><th class="table-header text-right">İşlemler</th></tr></thead><tbody class="divide-y divide-slate-100">`;
+        users.forEach(u => {
+          const initials = u.name.substring(0, 2).toUpperCase();
+          const lastLogin = u.last_login ? new Date(u.last_login).toLocaleDateString('tr-TR') : 'N/A';
+          const roleStyle = u.role === 'admin'
+            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            : 'bg-slate-100 text-slate-600 border-slate-200';
+          const statusStyle = u.status === 'active'
+            ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+            : 'text-slate-600 bg-slate-100 border-slate-200';
+          const statusDot = u.status === 'active' ? 'bg-emerald-500' : 'bg-slate-400';
+          const statusLabel = u.status === 'active' ? 'Aktif' : 'Pasif';
+
+          h += `<tr class="hover:bg-slate-50 transition-colors">
+            <td class="table-cell">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-600 shrink-0">${initials}</div>
+                <div><div class="font-semibold text-sm text-slate-900">${u.name}</div><div class="text-xs text-slate-400">${u.email}</div></div>
+              </div>
+            </td>
+            <td class="table-cell"><span class="px-3 py-1 rounded-full text-xs font-semibold border ${roleStyle}">${u.role}</span></td>
+            <td class="table-cell">
+              <span class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full border ${statusStyle}">
+                <span class="w-1.5 h-1.5 rounded-full ${statusDot} inline-block"></span> ${statusLabel}
+              </span>
+            </td>
+            <td class="table-cell"><div class="text-xs text-slate-500">${lastLogin}</div></td>
+            <td class="table-cell text-right">
+              <div class="flex items-center justify-end gap-2">
+                <button onclick="openEditModal('${u.id}', '${u.name}', '${u.role}', '${u.status}')" class="inline-flex items-center px-3.5 py-2 rounded-2xl text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all">Düzenle</button>
+                <button onclick="deleteUser('${u.id}', '${u.email}')" class="inline-flex items-center px-3.5 py-2 rounded-2xl text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-all">Sil</button>
+              </div>
+            </td>
+          </tr>`;
+        });
+        h += `</tbody></table>`;
+        c.innerHTML = h;
+        lucide.createIcons();
+      } catch (e) { showMessage('Hata: ' + e.message, 'error'); }
+    }
+
+    document.getElementById('createUserForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentTenantId) return showMessage('Tenant seçilmedi.', 'error');
+      const fd = new FormData(e.target);
+      const data = { email: fd.get('email'), name: fd.get('name'), role: fd.get('role'), password: fd.get('password') || undefined };
+      try {
+        const res = await fetch(`/api/tenants/${currentTenantId}/users`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        if (!res.ok) { const err = await res.json(); throw new Error(err.error || 'İşlem başarısız'); }
+        showMessage('Kullanıcı oluşturuldu.', 'success');
+        e.target.reset();
+        await loadUsers();
+      } catch (er) { showMessage('Hata: ' + er.message, 'error'); }
+    });
+
+    function openEditModal(uid, name, role, status) {
+      document.getElementById('editName').value = name;
+      document.getElementById('editRole').value = role;
+      document.getElementById('editStatus').value = status;
+      document.getElementById('editPassword').value = '';
+      document.getElementById('editUserForm').dataset.userId = uid;
+      document.getElementById('editUserModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('editUserModal').classList.add('active'), 10);
+    }
+
+    function closeEditModal() {
+      const modal = document.getElementById('editUserModal');
+      modal.classList.remove('active');
+      setTimeout(() => modal.style.display = 'none', 200);
+    }
+
+    document.getElementById('editUserForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const uid = e.target.dataset.userId;
+      const fd = new FormData(e.target);
+      const data = { name: fd.get('name'), role: fd.get('role'), status: fd.get('status'), password: fd.get('password') || undefined };
+      if (data.password === '') delete data.password;
+      try {
+        const res = await fetch(`/api/tenants/${currentTenantId}/users/${uid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        if (!res.ok) { const err = await res.json(); throw new Error(err.error || 'İşlem başarısız'); }
+        showMessage('Kullanıcı güncellendi.', 'success');
+        closeEditModal();
+        await loadUsers();
+      } catch (er) { showMessage('Hata: ' + er.message, 'error'); }
+    });
+
+    async function deleteUser(uid, email) {
+      if (!confirm(`"${email}" silinecek. Emin misiniz?`)) return;
+      try {
+        const res = await fetch(`/api/tenants/${currentTenantId}/users/${uid}`, { method: 'DELETE' });
+        if (!res.ok) { const err = await res.json(); throw new Error(err.error || 'Silinemedi'); }
+        showMessage('Kullanıcı silindi.', 'success');
+        await loadUsers();
+      } catch (er) { showMessage('Hata: ' + er.message, 'error'); }
+    }
+
+    window.addEventListener('load', loadTenants);
+  </script>
+</body>
+</html>

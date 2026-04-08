@@ -1,0 +1,12 @@
+--- DNS & API TEST ---
+selfservice.4metest.dgpays.com      | IP: 10.20.3.209      | FAIL 404 (Not Found)
+selfservice-it.4metest.dgpays.com   | IP: 10.20.3.209      | FAIL 404 (Not Found)
+api-test.4metest.dgpays.com         | IP: 10.20.3.209      | FAIL 401 (Unauthorized)
+graphql.4metest.dgpays.com          | IP: 10.20.3.209      | FAIL 404 (Not Found)
+oauth.4metest.dgpays.com            | IP: 10.20.3.209      | FAIL 404 (Not Found)
+realtime.4metest.dgpays.com         | IP: 10.20.3.209      | SUCCESS 200 (JSON: false)
+assets0.4metest.dgpays.com          | IP: 10.20.3.209      | FAIL 404 (Not Found)
+assets1.4metest.dgpays.com          | IP: 10.20.3.209      | FAIL 404 (Not Found)
+assets2.4metest.dgpays.com          | IP: 10.20.3.209      | FAIL 404 (Not Found)
+assets3.4metest.dgpays.com          | IP: 10.20.3.209      | FAIL 404 (Not Found)
+io.4metest.dgpays.com               | IP: 10.20.3.209      | FAIL 302 (Error)

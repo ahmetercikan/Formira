@@ -1,0 +1,14 @@
+<%
+  const variant = typeof size !== 'undefined' ? size : 'sidebar';
+  const isHero = variant === 'hero';
+  const brandClass = isHero ? 'brand-lockup brand-lockup--hero' : 'brand-lockup';
+%>
+<div class="<%= brandClass %>">
+  <img src="/formira-mark.svg" alt="Formira logo" class="brand-mark">
+  <div class="brand-copy">
+    <span class="brand-wordmark">Formira</span>
+    <% if (!isHero) { %>
+      <span class="brand-tagline">Integration Hub</span>
+    <% } %>
+  </div>
+</div>
